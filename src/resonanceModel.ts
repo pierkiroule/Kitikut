@@ -4,20 +4,20 @@ import type {Piece,KitiId,Intention} from './kitModel';
 import type {Overrides} from './sprites';
 type Choice={id:MotifId;with?:KitiId;intents?:Intention[]};
 const library:Record<KitiId,Choice[]>={
- cloud:[{id:'flyingFish',with:'boat',intents:['Explorer','Libérer','Transformer','S’émerveiller']},{id:'cloudWhale',intents:['Apaiser','Habiter']},{id:'flyingFish',intents:['Transformer','Relier']}],
- compass:[{id:'lighthouse',with:'boat',intents:['Explorer','Habiter','Relier']},{id:'starfish',with:'cloud',intents:['Transformer','S’émerveiller']},{id:'guidingStar',intents:['Apaiser','Libérer']}],
- door:[{id:'moonStair',intents:['Explorer','Transformer','S’émerveiller']},{id:'keyBird',with:'butterfly',intents:['Relier','Libérer']},{id:'palmHouse',intents:['Habiter','Apaiser']}],
+ cloud:[{id:'rainUmbrella',intents:['Apaiser']},{id:'flyingFish',with:'boat',intents:['Explorer','Libérer','Transformer','S’émerveiller']},{id:'cloudMoon',intents:['Apaiser','Habiter']},{id:'flyingFish',intents:['Transformer','Relier']}],
+ compass:[{id:'lantern',with:'boat',intents:['Explorer','Habiter','Relier']},{id:'starfish',with:'cloud',intents:['Transformer','S’émerveiller']},{id:'guidingStar',intents:['Apaiser','Libérer']}],
+ door:[{id:'moonDoor',intents:['Explorer','Transformer','S’émerveiller']},{id:'keyBird',with:'butterfly',intents:['Relier','Libérer']},{id:'palmHouse',intents:['Habiter','Apaiser']}],
  thread:[{id:'redThread',with:'hand',intents:['Libérer','Transformer','S’émerveiller']},{id:'knotBridge',with:'door',intents:['Relier','Habiter']},{id:'windScript',intents:['Apaiser','Explorer']}],
- boat:[{id:'sailWings',with:'butterfly',intents:['Transformer','Libérer','S’émerveiller']},{id:'starTraveler',intents:['Explorer','Relier']},{id:'buoy',intents:['Apaiser','Habiter']},{id:'fishingNet',with:'cloud'}],
- eye:[{id:'irisConstellation',intents:['Explorer','Apaiser','S’émerveiller']},{id:'tearFish',with:'cloud',intents:['Transformer','Libérer']},{id:'eyeFlower',with:'sprout',intents:['Habiter','Relier']}],
- butterfly:[{id:'flowerWings',with:'sprout',intents:['Habiter','Transformer','S’émerveiller']},{id:'windScript',with:'feather',intents:['Libérer','Apaiser']},{id:'guidingStar',intents:['Explorer','Relier']}],
- sprout:[{id:'rootHands',with:'hand',intents:['Relier','Transformer']},{id:'eyeFlower',with:'eye',intents:['Habiter','Explorer','S’émerveiller']},{id:'stoneTree',intents:['Apaiser','Libérer']}],
- hand:[{id:'palmHouse',with:'door',intents:['Habiter','Apaiser']},{id:'handBird',with:'feather',intents:['Libérer','Relier','Explorer']},{id:'rootHands',with:'sprout',intents:['Transformer','S’émerveiller']}],
- stone:[{id:'stoneWindow',with:'door',intents:['Explorer','Habiter','Transformer']},{id:'stoneTree',with:'sprout',intents:['Apaiser','Relier','S’émerveiller']},{id:'guidingStar',intents:['Libérer']}],
+ boat:[{id:'sailWings',with:'butterfly',intents:['Transformer','Libérer','S’émerveiller']},{id:'starTraveler',intents:['Explorer','Relier']},{id:'buoy',intents:['Apaiser','Habiter']},{id:'paperFlight',with:'cloud'}],
+ eye:[{id:'pearlHeart',intents:['Relier']},{id:'irisConstellation',intents:['Explorer','Apaiser','S’émerveiller']},{id:'tearFish',with:'cloud',intents:['Transformer','Libérer']},{id:'eyeFlower',with:'sprout',intents:['Habiter','Relier']}],
+ butterfly:[{id:'driftingBalloon',intents:['Libérer']},{id:'flowerWings',with:'sprout',intents:['Habiter','Transformer','S’émerveiller']},{id:'windScript',with:'feather',intents:['Libérer','Apaiser']},{id:'guidingStar',intents:['Explorer','Relier']}],
+ sprout:[{id:'risingSun',intents:['Apaiser']},{id:'rootLeaves',with:'hand',intents:['Relier','Transformer']},{id:'eyeFlower',with:'eye',intents:['Habiter','Explorer','S’émerveiller']},{id:'stoneTree',intents:['Apaiser','Libérer']}],
+ hand:[{id:'palmHouse',with:'door',intents:['Habiter','Apaiser']},{id:'handBird',with:'feather',intents:['Libérer','Relier','Explorer']},{id:'rootLeaves',with:'sprout',intents:['Transformer','S’émerveiller']}],
+ stone:[{id:'openBook',intents:['Relier']},{id:'doorKey',with:'door',intents:['Explorer','Habiter','Transformer']},{id:'stoneTree',with:'sprout',intents:['Apaiser','Relier','S’émerveiller']},{id:'guidingStar',intents:['Libérer']}],
  feather:[{id:'featherFish',with:'boat',intents:['Explorer','Transformer','S’émerveiller']},{id:'windScript',intents:['Libérer','Apaiser','Habiter']},{id:'handBird',with:'hand',intents:['Relier']}],
  hourglass:[{id:'crowFlower',with:'sprout',intents:['Transformer','S’émerveiller','Habiter','Libérer']},{id:'reverseTree',intents:['Apaiser','Relier','Explorer']},{id:'crowFlower'}],
 };
-export const RESONANCE_OPACITY=.5;
+export const RESONANCE_OPACITY=1;
 export type Emergence={id:MotifId;anchor:number;partner?:number;side:-1|1;start:number;end:number};
 const windows=[[3,10],[10.65,18],[18.65,25.5]] as const;
 const distance=(a:Piece,b:Piece)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.414);
@@ -48,14 +48,16 @@ export function planEmergences(pieces:Piece[],order:Piece[],intent:Intention,ove
 export function emergenceAt(plan:readonly Emergence[],time:number,intensity:number){
  const e=plan.find(p=>time>=p.start&&time<p.end);if(!e||intensity<=0)return null;
  const elapsed=time-e.start,duration=e.end-e.start;
- const alpha=RESONANCE_OPACITY*clamp01(intensity)*envelope(time,e.start,e.start+1.5,e.end-1.6,e.end);
- return {e,alpha,reveal:ramp(elapsed,0,2.4),life:clamp01(elapsed/duration),motif:motifs[e.id]};
+ // The ink itself always has full opacity; intensity changes the cinematographic rhythm, not its black.
+ const alpha=RESONANCE_OPACITY*(1-ramp(time,e.end-.55,e.end));
+ const drawDuration=duration*(.74+.13*(1-clamp01(intensity)));
+ return {e,alpha,reveal:clamp01(elapsed/drawDuration),life:clamp01(elapsed/duration),motif:motifs[e.id]};
 }
 export type OpticalActor={id:number;x:number;y:number;rx:number;ry:number};
 export function placeEmergence(e:Emergence,actor:OpticalActor,actors:readonly OpticalActor[],width:number,height:number,life:number,wordY:number|null){
  const motif=motifs[e.id],s=Math.min(width,height),motion=motif.motion;
  // Motifs have breathing room; the anchor's photographic silhouette is preserved.
- const size=Math.max(s*.16,Math.min(s*.27,actor.rx*.80+actor.ry*.25));
+ const size=Math.max(s*.19,Math.min(s*.30,actor.rx*.85+actor.ry*.30));
  const pad=size*.54,clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
  if(actor.x+actor.rx<0||actor.x-actor.rx>width||actor.y+actor.ry<0||actor.y-actor.ry>height)return null;
  let x=actor.x+e.side*(motion==='perch'?actor.rx*.42:actor.rx*.77+size*.26);
@@ -63,9 +65,9 @@ export function placeEmergence(e:Emergence,actor:OpticalActor,actors:readonly Op
  if(y<pad&&actor.y+actor.ry+size*.6<height) y=actor.y+actor.ry+size*.2;
  // Certain metaphors literally grow from a meaningful part of their host.
  if(e.id==='sailWings'){x=actor.x+e.side*actor.rx*.09;y=actor.y-actor.ry*.60;}
- if(e.id==='rootHands'){x=actor.x+e.side*actor.rx*.14;y=actor.y+actor.ry+size*.16;}
- if(e.id==='crowFlower'||e.id==='lighthouse'||e.id==='palmHouse'){x=actor.x+e.side*actor.rx*.25;y=actor.y-actor.ry-size*.27;}
- if(e.id==='buoy'||e.id==='fishingNet'){x=actor.x+e.side*actor.rx*.54;y=actor.y+actor.ry*.32;}
+ if(e.id==='rootLeaves'){x=actor.x+e.side*actor.rx*.14;y=actor.y+actor.ry+size*.16;}
+ if(e.id==='crowFlower'||e.id==='lantern'||e.id==='palmHouse'){x=actor.x+e.side*actor.rx*.25;y=actor.y-actor.ry-size*.27;}
+ if(e.id==='buoy'||e.id==='paperFlight'){x=actor.x+e.side*actor.rx*.54;y=actor.y+actor.ry*.32;}
  const partner=actors.find(a=>a.id===e.partner);
  if(partner&&motion!=='perch'){
   const dx=partner.x-actor.x,dy=partner.y-actor.y,d=Math.max(1,Math.hypot(dx,dy));
