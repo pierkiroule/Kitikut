@@ -1,3 +1,4 @@
+import type {DreamPalette} from './dream';
 import type {Intention,Piece} from './kitModel';
 export const DURATION=30;
 export const clamp01=(x:number)=>Math.max(0,Math.min(1,x));
@@ -14,8 +15,8 @@ export const presets={
  Transformer:{accent:0xe5a34d,secondary:0xa1a3e8,night:0x2d233b,energy:1.12,merge:1,words:['Et si…','Autrement','Un devenir ?']},
  'S’émerveiller':{accent:0xf3cb72,secondary:0x9bc7d0,night:0x202739,energy:.94,merge:.76,words:['Un détail','Une lumière','À contempler']},
 } satisfies Record<Intention,{accent:number;secondary:number;night:number;energy:number;merge:number;words:string[]}>
-export type FilmSettings={intention:Intention;intensity:number;words:string[];soundReactive:boolean};
-export const initialFilm:FilmSettings={intention:'Habiter',intensity:70,words:[...presets.Habiter.words],soundReactive:true};
+export type FilmSettings={intention:Intention;intensity:number;words:string[];soundReactive:boolean;palette:DreamPalette|'Auto'};
+export const initialFilm:FilmSettings={intention:'Habiter',intensity:70,words:[...presets.Habiter.words],soundReactive:true,palette:'Auto'};
 export function nearestPair(pieces:Piece[]):[number,number] | null{
  if(pieces.length<2)return null;let best=Infinity,ids:[number,number]=[pieces[0].id,pieces[1].id];
  for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++){const a=pieces[i],b=pieces[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<best){best=d;ids=[a.id,b.id]}}

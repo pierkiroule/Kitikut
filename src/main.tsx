@@ -21,7 +21,7 @@ function Lab(){
  function reset(){setPieces([]);setSelected(null);setStep('compose')}
  function example(){const d=demo(next.current);next.current+=d.length;setPieces(d);setSelected(d[0].id);setStep('compose')}
  function remove(){const left=pieces.filter(p=>p.id!==selected);setPieces(left);setSelected(left.at(-1)?.id??null)}
- return <main className="lab"><header><a className="brand" href="./" aria-label="KitiKut Lab">kiti<span>Kut</span><em>•°</em></a><span className="labtag">KIT 01</span><span className="live">KitiChoreo · Lab</span></header>
+ return <main className="lab"><header><a className="brand" href="./" aria-label="KitiKut Lab">kiti<span>Kut</span><em>•°</em></a><span className="labtag">KIT 01</span><span className="live">KitiDream · Lab</span></header>
  <section className="intro"><div><h1>Habiter <em>l’incertain.</em></h1><p>Le cinéma poïétique</p></div><div className="intro-actions"><button onClick={example}>Essayer un exemple</button><button onClick={reset}>Nouveau</button></div></section>
  <nav className="steps" aria-label="Étapes"><button className={step==='compose'?'current':''} aria-current={step==='compose'?'step':undefined} onClick={()=>setStep('compose')}>Composer</button><button className={step==='reveal'?'current':''} aria-current={step==='reveal'?'step':undefined} disabled={!pieces.length} onClick={()=>setStep('reveal')}>Révéler · 30 s</button></nav>
  {step==='compose'?<Composer pieces={pieces} setPieces={setPieces} selected={selected} setSelected={setSelected} add={add} remove={remove} onReveal={()=>setStep('reveal')}/>:<FilmView pieces={pieces} onBack={()=>setStep('compose')}/>}
