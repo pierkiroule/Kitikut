@@ -4,7 +4,8 @@ import {blinkFrame} from './model';
 import {DURATION,FilmSettings,shot,presets,envelope,paletteMix,wordAt,mix} from './choreo';
 import {dreamPalettes,autoPalette,camera,focalOrder,placement,pigment,detailMask} from './dream';
 type ImageSet={normal:Texture;pigment:Texture;blur:Texture;radial:Texture;w:number;h:number};
-type Actor={piece:Piece;layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
+type Wing={layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet;side:number};
+type Actor={wings?:Wing[];piece:Piece;layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
 type Signal={bass:number;mid:number;high:number;beat:number};
 const silent={bass:0,mid:0,high:0,beat:0};
 const cvs=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -40,7 +41,8 @@ export class FilmScene{
   for(const {piece,im} of loaded){const images=imageSet(im,im.width,im.height,piece.kiti);this.textures.push(images);
    const layer=new Container(),image=new Sprite(images.normal),blur=new Sprite(images.blur),radial=new Sprite(images.radial),tint=new Sprite(images.pigment);
    for(const sp of [image,blur,radial,tint])sp.anchor.set(.5);
-   layer.addChild(image,blur,radial,tint);this.world.addChild(layer);this.actors.push({piece,layer,image,tint,blur,radial,images})}
+   layer.addChild(image,blur,radial,tint);this.world.addChild(layer);const actor:Actor={piece,layer,image,tint,blur,radial,images};this.actors.push(actor);
+   if(piece.kiti==='butterfly'){actor.wings=[];const w=im.width,h=im.height,mid=Math.round(w*.5),body=Math.max(2,Math.round(w*.035));for(const side of [-1,0,1]){const x=side<0?0:side>0?mid+body:mid-body,end=side<0?mid-body:side>0?w:mid+body,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,0,end-x,h,x,0,end-x,h);const wi=imageSet(c,w,h,'butterfly');this.textures.push(wi);const wl=new Container(),normal=new Sprite(wi.normal),pig=new Sprite(wi.pigment),bl=new Sprite(wi.blur),rad=new Sprite(wi.radial);for(const sp of [normal,bl,rad,pig])sp.anchor.set(.5);wl.addChild(normal,bl,rad,pig);layer.addChild(wl);actor.wings.push({layer:wl,image:normal,tint:pig,blur:bl,radial:rad,images:wi,side})}image.visible=blur.visible=radial.visible=tint.visible=false;}}
   if(this.pieces.some(p=>p.kiti==='eye')){
    const path=asset('eye').replace('print.png','');const [im,meta]=await Promise.all([loadImage(path+'blink.png'),fetch(path+'blink.json').then(r=>r.json())]);
    this.blink=Object.values(meta.frames).map(f=>{const {x,y,w,h}=(f as {frame:{x:number;y:number;w:number;h:number}}).frame,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,y,w,h,0,0,w,h);return imageSet(c,w,h,'eye')})
@@ -79,6 +81,7 @@ export class FilmScene{
    a.radial.alpha=cam.transition*atmos*(focused?.12:.40);
    a.tint.tint=rank%3===2?palette.secondary:palette.accent;
    a.tint.alpha=Math.min(1,fade*(.80+.20*Math.sin(t*.8+rank)+sig.mid*.08));
+   if(a.wings){const activity=p.still?0:Math.min(1,atmos*1.7),frequency=.9+energy*1.8+sig.mid*.5;const beat=.5-.5*Math.cos(t*frequency*Math.PI*2);const pulse=activity*(.25+.75*beat);for(const wing of a.wings){wing.layer.scale.x=wing.side===0?1:1-.86*pulse;wing.layer.skew.y=wing.side*.16*pulse;wing.image.tint=paletteMix(0xffffff,0x999999,pulse*.45);wing.tint.tint=a.tint.tint;wing.tint.alpha=a.tint.alpha;wing.blur.alpha=a.blur.alpha;wing.radial.alpha=a.radial.alpha;}}
   }
   // Wisps and defocused light pass over the page, without rearranging it.
   for(let i=0;i<this.fog.length;i++){const sp=this.fog[i];sp.position.set(w*(.48+.38*Math.sin(t*.13+i*2.7)),h*(.27+i*.24+.09*Math.sin(t*.18+i)));sp.width=w*(1.60+i*.20);sp.height=h*(.26+i*.04);sp.rotation=-.25+i*.19;sp.tint=i===1?palette.light:0xffffff;sp.alpha=atmos*(.14+.09*q.fusion)}
