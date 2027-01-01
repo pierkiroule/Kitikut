@@ -19,3 +19,9 @@ python -m pip install Pillow
 python scripts/prepare_sprites.py source/eye-original.gif
 ```
 Blink and Sleep reuse the original frames aligned by horizontal span and center. Look uses nine local pixel-warp variants of the first frame; Love and Cry use procedural overlays. This preserves the same photographic eye, but gaze deformation and overlay effects are prototype-quality. This lab does not yet include optical recognition, camera acquisition or printing layouts. Test PWA offline after first full load. Use controls or drag the sprite; click/tap the scene to move the Look target.
+
+## Kit 01 — Habiter l’incertain
+
+The current UI is a digital-only rendering lab: select up to five of twelve monochrome Kitis, drag and transform the composition, paint directly on each fragment (clipped to the alpha silhouette) or on the background sheet, then switch to an intention-driven animation. The colored texture travels with its actor. Seven intentions vary procedural movement and effects; each actor can be pinned. The original eye uses the existing sprite atlases. Other behaviors are procedural approximations, not AI video. All artwork is bundled and local; there is no camera, scanner, clinical interpretation, or runtime AI.
+
+The new eleven grayscale PNG cutouts are extracted from a single generated photocopy sheet. The original eye is reused. `scripts/extract_kit.py` reproduces the cuts when supplied that original sheet.

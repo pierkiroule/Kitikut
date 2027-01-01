@@ -1,0 +1,31 @@
+{
+  "id": "habiter-incertain",
+  "title": "Habiter l’incertain",
+  "maxFragments": 5,
+  "fragments": [
+    "compass",
+    "cloud",
+    "door",
+    "thread",
+    "boat",
+    "eye",
+    "butterfly",
+    "sprout",
+    "hand",
+    "stone",
+    "feather",
+    "hourglass"
+  ],
+  "intentionPresets": [
+    "Habiter",
+    "Apaiser",
+    "Explorer",
+    "Relier",
+    "Libérer",
+    "Transformer",
+    "S’émerveiller"
+  ],
+  "mode": "digital-rendering-lab",
+  "assetOrigin": "One newly generated photocopy sheet plus the existing photographic eye",
+  "runtimeAI": false
+}
