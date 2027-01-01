@@ -1,6 +1,6 @@
 import {readdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 async function walk(dir,prefix=''){let result=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=prefix+e.name; if(e.isDirectory()) result.push(...await walk(dir+'/'+e.name,p+'/'));else if(e.name!=='sw.js') result.push(p)}return result}
-const files=await walk('dist');
+const files=(await walk('dist')).filter(file=>!/^kiti\/uncertainty\/animations\/.*\.gif$/.test(file));
 const hash=createHash('sha256');for(const file of files)hash.update(await readFile('dist/'+file));
 await writeFile('dist/sw.js',`const CACHE='kitikut-${hash.digest('hex').slice(0,12)}';const FILES=${JSON.stringify(['./',...files.map(x=>'./'+x)])};self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('kitikut-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(e.request.mode==='navigate'?fetch(e.request).catch(()=>caches.match('./index.html')):caches.match(e.request).then(r=>r||fetch(e.request).catch(()=>Response.error())))})`);

@@ -1,0 +1,162 @@
+{
+  "compass": {
+    "file": "compass.webp",
+    "gif": "compass.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      50,
+      8,
+      218,
+      291
+    ],
+    "frameMs": 140
+  },
+  "cloud": {
+    "file": "cloud.webp",
+    "gif": "cloud.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      20,
+      62,
+      280,
+      195
+    ],
+    "frameMs": 140
+  },
+  "door": {
+    "file": "door.webp",
+    "gif": "door.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      76,
+      10,
+      168,
+      277
+    ],
+    "frameMs": 140
+  },
+  "thread": {
+    "file": "thread.webp",
+    "gif": "thread.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      17,
+      19,
+      288,
+      268
+    ],
+    "frameMs": 140
+  },
+  "boat": {
+    "file": "boat.webp",
+    "gif": "boat.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      10,
+      72,
+      298,
+      163
+    ],
+    "frameMs": 140
+  },
+  "butterfly": {
+    "file": "butterfly.webp",
+    "gif": "butterfly.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      14,
+      46,
+      293,
+      219
+    ],
+    "frameMs": 140
+  },
+  "hand": {
+    "file": "hand.webp",
+    "gif": "hand.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      36,
+      5,
+      231,
+      297
+    ],
+    "frameMs": 140
+  },
+  "stone": {
+    "file": "stone.webp",
+    "gif": "stone.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      3,
+      51,
+      314,
+      227
+    ],
+    "frameMs": 140
+  },
+  "feather": {
+    "file": "feather.webp",
+    "gif": "feather.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      31,
+      15,
+      266,
+      304
+    ],
+    "frameMs": 140
+  },
+  "hourglass": {
+    "file": "hourglass.webp",
+    "gif": "hourglass.gif",
+    "cols": 3,
+    "rows": 3,
+    "count": 9,
+    "width": 320,
+    "height": 320,
+    "bounds": [
+      67,
+      6,
+      186,
+      279
+    ],
+    "frameMs": 140
+  }
+}

@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
 ids=['Boussole','Nuage','Porte','Pelote','Bateau','Œil','Papillon','Pousse','Main','Galet','Plume','Sablier']
+photo_ids=dict(zip(['Boussole','Nuage','Porte','Pelote','Bateau','Papillon','Main','Galet','Plume','Sablier'],['compass','cloud','door','thread','boat','butterfly','hand','stone','feather','hourglass']))
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=1,is_mobile=True,has_touch=True)
@@ -14,6 +15,8 @@ with sync_playwright() as p:
   # The WebGL canvas is appended before assets finish loading; wait for ready state.
   d.get_by_text('Chargement…',exact=True).wait_for(state='hidden',timeout=20000)
   assert not d.get_by_text('Rendu WebGL indisponible.',exact=True).count(),name
+  if name in photo_ids:
+   assert photo_ids[name] in (d.locator('canvas').get_attribute('data-photo-atlases') or '').split(','),name+' photographic atlas did not load'
   mode=d.get_by_role('button',name='Éclore',exact=True) if name=='Pousse' else d.get_by_role('button',name='Auto',exact=True)
   mode.click();page.wait_for_timeout(300)
   if name=='Pousse':
