@@ -1,11 +1,12 @@
-import {Application,Container,Graphics,Sprite,Texture} from 'pixi.js';
+import {Application,Container,Graphics,Sprite,Texture,Rectangle} from 'pixi.js';
 import {asset,Piece,KitiId} from './kitModel';
-import {blinkFrame} from './model';
+import {blinkFrame,gazeFrame,sleepFrame} from './model';
+import {relations,performance,localPose,sproutFrame,type Act} from './sprites';
 import {DURATION,FilmSettings,shot,presets,envelope,paletteMix,wordAt,mix} from './choreo';
 import {dreamPalettes,autoPalette,camera,focalOrder,placement,pigment,detailMask} from './dream';
 type ImageSet={normal:Texture;pigment:Texture;blur:Texture;radial:Texture;w:number;h:number};
-type Wing={layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet;side:number};
-type Actor={localFx?:Graphics;plant?:{canvas:HTMLCanvasElement;source:HTMLCanvasElement;texture:Texture;root:Graphics};wings?:Wing[];piece:Piece;layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
+type Wing={layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;side:number};
+type Actor={sprout?:Sprite;wings?:Wing[];piece:Piece;layer:Container;body:Container;fx:Graphics;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
 type Signal={bass:number;mid:number;high:number;beat:number};
 const silent={bass:0,mid:0,high:0,beat:0};
 const cvs=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -26,27 +27,62 @@ function noiseTexture(){const c=cvs(256,256),ctx=c.getContext('2d')!,im=ctx.crea
 function vignetteTexture(){const c=cvs(256,256),ctx=c.getContext('2d')!,g=ctx.createRadialGradient(128,128,45,128,128,176);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.55,'rgba(0,0,0,0.06)');g.addColorStop(1,'rgba(0,0,0,.62)');ctx.fillStyle=g;ctx.fillRect(0,0,256,256);return Texture.from(c)}
 function fogTexture(){const c=cvs(512,256),ctx=c.getContext('2d')!;for(let i=0;i<32;i++){const x=512*(.15+.7*seeded(i+23)),y=256*(.25+.5*seeded(i+71)),r=55+seeded(i+48)*90,g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.16)');g.addColorStop(.55,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}return Texture.from(c)}
 function glowTexture(){const c=cvs(256,256),ctx=c.getContext('2d')!,g=ctx.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.13,'rgba(255,255,255,.45)');g.addColorStop(.5,'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,256,256);return Texture.from(c)}
+function drawActor(g:Graphics,id:KitiId,act:Act,t:number,w:number,h:number,angle:number,accent:number,secondary:number,light:number){
+ g.clear();const a=act.power;if(a<.006)return;const u=t*2,osc=Math.sin(u),wave=.5+.5*osc;
+ const glow=(x:number,y:number,r:number,color:number,opacity:number)=>{for(let i=4;i>=1;i--)g.circle(x,y,r*i/4).fill({color,alpha:opacity*a*(i===1?.4:.075)})};
+ const spark=(x:number,y:number,r:number,color:number,opacity:number)=>{g.moveTo(x-r,y).lineTo(x+r,y).moveTo(x,y-r).lineTo(x,y+r).stroke({color,width:Math.max(1,w*.004),alpha:opacity*a})};
+ switch(id){
+ case 'eye':
+  if(act.mode==='Pleurer'){for(let i=0;i<2;i++){const f=(act.elapsed*.65+i*.5)%1,x=w*(.15-.30*i)+Math.sin(f*3)*w*.015,y=h*(.20+f*.42),r=w*.024;g.moveTo(x,y-r*1.6).bezierCurveTo(x-r*.2,y-r*.6,x-r,y,x-r*.8,y+r*.7).bezierCurveTo(x-r*.35,y+r*1.4,x+r*.85,y+r*.85,x+r*.7,y).closePath().fill({color:secondary,alpha:(1-f)*a*.9}).stroke({color:0xffffff,width:1,alpha:(1-f)*a*.75})}}
+  if(act.mode==='Aimer'){const r=w*.065*(1+wave*.15);g.moveTo(0,r*.8).bezierCurveTo(-r*1.9,-r*.55,-r*.8,-r*1.6,0,-r*.55).bezierCurveTo(r*.8,-r*1.6,r*1.9,-r*.55,0,r*.8).closePath().fill({color:accent,alpha:a*.88});glow(-r*.36,-r*.35,r*.45,light,.7)}
+  break;
+ case 'cloud':
+  if(act.mode==='Pleuvoir'){for(let i=0;i<14;i++){const f=(t*.9+seeded(i+8))%1,x=(seeded(i)-.5)*w*.78,y=h*(.22+f*.65);g.moveTo(x,y).lineTo(x-w*.013,y+h*.09).stroke({color:secondary,width:Math.max(1,w*.006),alpha:a*(1-f)*.95})}}
+  else if(act.mode==='S’éclaircir'){glow(w*.14,-h*.15,w*.28,light,.7);for(let i=0;i<5;i++){const x=w*(seeded(i)-.5);g.moveTo(x,0).lineTo(x+w*.07,h*.54).stroke({color:accent,width:w*.008,alpha:a*.2})}}
+  break;
+ case 'compass':{const theta=act.mode==='S’orienter'?angle:act.mode==='Hésiter'?Math.sin(t*2.7)*1.7:Math.sin(t*.35)*.12,r=Math.min(w,h)*.24;const x=Math.cos(theta)*r,y=Math.sin(theta)*r,px=-Math.sin(theta)*r*.18,py=Math.cos(theta)*r*.18;
+  g.moveTo(x,y).lineTo(px,py).lineTo(-x*.46,-y*.46).lineTo(-px,-py).closePath().fill({color:accent,alpha:a*.93});g.circle(0,0,r*.10).fill({color:light,alpha:a});break}
+ case 'door':{const opening=act.mode==='S’entrouvrir'?wave:act.mode==='Se refermer'?1-wave:1;glow(w*.06,h*.04,w*.25,light,.85*opening);g.moveTo(w*.08,-h*.25).lineTo(w*.08+w*.13*opening,h*.24).stroke({color:accent,width:w*.018,alpha:a*.58*opening});break}
+ case 'thread':if(act.mode!=='Vibrer'){const x=w*.13,y=h*.23;g.moveTo(x,y).bezierCurveTo(w*.40,h*.38,w*.35+osc*w*.13,-h*.16,w*.64+wave*w*.18,h*.17).stroke({color:accent,width:w*.009,alpha:a*.8,cap:'round'})}break;
+ case 'boat':{for(let i=0;i<3;i++){const y=h*(.35+i*.09),off=Math.sin(t*2+i)*w*.045;g.moveTo(-w*.45,y).quadraticCurveTo(-w*.21,y-h*.09,w*.03+off,y).quadraticCurveTo(w*.24,y+h*.08,w*.45,y).stroke({color:secondary,width:w*.006,alpha:a*(.48-i*.09)})}if(act.mode==='Se déployer')glow(w*.06,-h*.18,w*.21,accent,.65);break}
+ case 'butterfly':if(act.mode==='Rayonner'){for(let i=0;i<6;i++){const th=i*Math.PI/3+t*.9,r=w*(.35+wave*.08);spark(Math.cos(th)*r,Math.sin(th)*r,w*.018,accent,.65)}}break;
+ case 'sprout':if(act.mode==='Grandir'||act.mode==='Éclore'){glow(0,-h*.29,w*.18,light,.65);if(act.mode==='Éclore'){const r=w*.04*(.7+wave*.4);for(let i=0;i<5;i++){const th=i*Math.PI*2/5;g.ellipse(Math.cos(th)*r,-h*.39+Math.sin(th)*r,r*.68,r*.55).fill({color:accent,alpha:a*.58})}g.circle(0,-h*.39,r*.42).fill({color:light,alpha:a*.9})}}break;
+ case 'hand':if(act.mode==='Accueillir'||act.mode==='Tendre')glow(0,-h*.20,w*.23,accent,.55);break;
+ case 'stone':if(act.mode==='S’illuminer'||act.mode==='Vibrer'){for(let i=0;i<3;i++)g.ellipse(0,h*.22,w*(.48+i*.09+wave*.05),h*(.21+i*.05)).stroke({color:accent,width:w*.004,alpha:a*(.35-i*.09)*(1-wave*.6)})}break;
+ case 'feather':if(act.mode==='S’alléger'){for(let i=0;i<8;i++){const f=(t*.3+seeded(i))%1;g.circle(w*(seeded(i+5)-.5),-h*(.12+f*.32),w*.008).fill({color:accent,alpha:a*(1-f)*.7})}}break;
+ case 'hourglass':{const speed=act.mode==='Accélérer'?2.3:act.mode==='Suspendre'?0:.75;for(let i=0;i<11;i++){const f=(t*speed+i/11)%1,x=(seeded(i+12)-.5)*w*.055,y=h*(-.15+f*.39);g.circle(x,y,w*.007).fill({color:accent,alpha:a*(.4+.6*Math.sin(f*Math.PI))})}break}
+ }
+}
 export class FilmScene{
- app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];
+ app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;
  world=new Container();back=new Graphics();dust=new Graphics();light=new Graphics();fog:Sprite[]=[];glows:Sprite[]=[];grain:Sprite|null=null;vignette:Sprite|null=null;
  wordCanvas=cvs(1000,320);wordTexture=Texture.from(this.wordCanvas);word=new Sprite(this.wordTexture);wordEcho=new Sprite(this.wordTexture);wordKey='';
  order:Piece[];signal:()=>Signal=()=>silent;last=0;private fxTextures:Texture[]=[];private dirty=true;private renderedW=0;private renderedH=0;
  constructor(private host:HTMLElement,private pieces:Piece[],settings:FilmSettings,private tick:(time:number)=>void,private ended:()=>void){this.settings=settings;this.order=focalOrder(pieces)}
  async init(){
   await this.app.init({resizeTo:this.host,backgroundColor:0xf2eee3,antialias:true,resolution:Math.min(devicePixelRatio,1.8),autoDensity:true,preference:'webgl',preserveDrawingBuffer:true,autoStart:false});
-  if(this.disposed){this.app.destroy(true,{children:true});return}this.host.appendChild(this.app.canvas);
+  this.initialized=true;if(this.disposed){this.app.destroy(true,{children:true});this.initialized=false;return}this.host.appendChild(this.app.canvas);
   this.app.stage.addChild(this.back,this.world);
   const loaded=await Promise.all(this.pieces.map(async piece=>({piece,im:await loadImage(asset(piece.kiti))})));
   if(this.disposed)return;
   for(const {piece,im} of loaded){const images=imageSet(im,im.width,im.height,piece.kiti);this.textures.push(images);
-   const layer=new Container(),image=new Sprite(images.normal),blur=new Sprite(images.blur),radial=new Sprite(images.radial),tint=new Sprite(images.pigment);
+   const layer=new Container(),body=new Container(),fx=new Graphics(),image=new Sprite(images.normal),blur=new Sprite(images.blur),radial=new Sprite(images.radial),tint=new Sprite(images.pigment);
    for(const sp of [image,blur,radial,tint])sp.anchor.set(.5);
-   layer.addChild(image,blur,radial,tint);this.world.addChild(layer);const actor:Actor={piece,layer,image,tint,blur,radial,images};this.actors.push(actor);actor.localFx=new Graphics();layer.addChild(actor.localFx);
-   if(piece.kiti==='sprout'){const source=cvs(im.width,im.height),canvas=cvs(im.width,im.height);source.getContext('2d')!.drawImage(im,0,0);canvas.getContext('2d')!.drawImage(source,0,0);const texture=Texture.from(canvas),root=new Graphics();layer.addChildAt(root,0);actor.plant={source,canvas,texture,root};}
-   if(piece.kiti==='butterfly'){actor.wings=[];const w=im.width,h=im.height,mid=Math.round(w*.5),body=Math.max(2,Math.round(w*.035));for(const side of [-1,0,1]){const x=side<0?0:side>0?mid+body:mid-body,end=side<0?mid-body:side>0?w:mid+body,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,0,end-x,h,x,0,end-x,h);const wi=imageSet(c,w,h,'butterfly');this.textures.push(wi);const wl=new Container(),normal=new Sprite(wi.normal),pig=new Sprite(wi.pigment),bl=new Sprite(wi.blur),rad=new Sprite(wi.radial);for(const sp of [normal,bl,rad,pig])sp.anchor.set(.5);wl.addChild(normal,bl,rad,pig);layer.addChild(wl);actor.wings.push({layer:wl,image:normal,tint:pig,blur:bl,radial:rad,images:wi,side})}image.visible=blur.visible=radial.visible=tint.visible=false;}}
+   body.addChild(image,blur,radial,tint);layer.addChild(body,fx);this.world.addChild(layer);const actor:Actor={piece,layer,body,fx,image,tint,blur,radial,images};this.actors.push(actor);
+   if(piece.kiti==='sprout'){actor.sprout=new Sprite(Texture.EMPTY);actor.sprout.anchor.set(.5,.62);body.addChild(actor.sprout);actor.sprout.visible=false}
+   if(piece.kiti==='butterfly'){actor.wings=[];const w=im.width,h=im.height,mid=Math.round(w*.5),center=Math.max(2,Math.round(w*.035));for(const side of [-1,0,1]){const x=side<0?0:side>0?mid+center:mid-center,end=side<0?mid-center:side>0?w:mid+center,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,0,end-x,h,x,0,end-x,h);const wi=imageSet(c,w,h,'butterfly');this.textures.push(wi);const wl=new Container(),normal=new Sprite(wi.normal),pig=new Sprite(wi.pigment),bl=new Sprite(wi.blur),rad=new Sprite(wi.radial);for(const sp of [normal,bl,rad,pig])sp.anchor.set(.5);wl.addChild(normal,bl,rad,pig);body.addChild(wl);actor.wings.push({layer:wl,image:normal,tint:pig,blur:bl,radial:rad,side})}image.visible=blur.visible=radial.visible=tint.visible=false;}
+  }
   if(this.pieces.some(p=>p.kiti==='eye')){
-   const path=asset('eye').replace('print.png','');const [im,meta]=await Promise.all([loadImage(path+'blink.png'),fetch(path+'blink.json').then(r=>r.json())]);
-   this.blink=Object.values(meta.frames).map(f=>{const {x,y,w,h}=(f as {frame:{x:number;y:number;w:number;h:number}}).frame,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,y,w,h,0,0,w,h);return imageSet(c,w,h,'eye')})
+   const path=asset('eye').replace('print.png','');
+   const frames=async(name:string)=>{const [im,meta]=await Promise.all([loadImage(path+name+'.png'),fetch(path+name+'.json').then(r=>{if(!r.ok)throw Error('Atlas '+name+' introuvable');return r.json()})]);return Object.values(meta.frames).map(f=>{const {x,y,w,h}=(f as {frame:{x:number;y:number;w:number;h:number}}).frame,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,y,w,h,0,0,w,h);return imageSet(c,w,h,'eye')})};
+   [this.blink,this.look]=await Promise.all([frames('blink'),frames('look')]);if(this.disposed){for(const im of [...this.blink,...this.look])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);return}
+
+  }
+  if(this.pieces.some(p=>p.kiti==='sprout')){
+   try{const atlas=await loadImage(asset('sprout').replace('sprout.png','kitikut-sprout-atlas.webp'));if(this.disposed)return;
+    if(atlas.naturalWidth!==1448||atlas.naturalHeight!==1124)throw Error('Atlas de pousse invalide');
+    this.sproutAtlas=Texture.from(atlas);this.sproutFrames=Array.from({length:16},(_,i)=>new Texture({source:this.sproutAtlas!.source,frame:new Rectangle(i%4*362,Math.floor(i/4)*281,362,281)}));
+   }catch(e){console.warn('Atlas de pousse indisponible : animation locale utilisée',e)}
   }
   if(this.disposed)return;
   const ft=fogTexture(),gt=glowTexture(),nt=noiseTexture(),vt=vignetteTexture();this.fxTextures.push(ft,gt,nt,vt);
@@ -70,30 +106,29 @@ export class FilmScene{
   this.back.clear().rect(0,0,w,h).fill(paper);
   this.world.pivot.set(cam.x,cam.y);this.world.position.set(w/2,h/2);this.world.scale.set(cam.zoom);
   // One common camera transform. Actor position, angle, scale and z-order never change.
-  const projected=new Map<number,{x:number;y:number}>();
+  const projected=new Map<number,{x:number;y:number}>(),linksPlan=relations(this.pieces,s.intention,s.overrides);
   for(const a of this.actors){
    const p=a.piece,pose=placement(p,w,h,a.images.w,a.images.h),rank=this.order.findIndex(x=>x.id===p.id),fade=pigment(t,rank,this.order.length)*energy;
    a.layer.position.set(pose.x,pose.y);a.layer.rotation=pose.rotation;a.layer.scale.set(pose.scale);
-   if(p.kiti==='boat'&&!p.still){const life=Math.min(1,atmos*1.6),f=.65+energy*.55;const wave=t*Math.PI*2*f;const drift=Math.sin(t*.72+rank)*life; a.layer.rotation+=life*(.075*Math.sin(wave)+.025*Math.sin(wave*1.7));a.layer.position.y+=pose.scale*a.images.h*life*(.035*Math.sin(wave+.9)+.012*sig.bass);a.layer.position.x+=pose.scale*a.images.w*.045*drift;}
-   const life=p.still?0:Math.min(1,atmos*1.6),phase=t*(.65+energy*.7),aw=a.images.w,ah=a.images.h,fx=a.localFx!;fx.clear();
-   if(p.kiti==='compass')a.layer.rotation+=life*(.14*Math.sin(phase*2)+.04*Math.sin(phase*5));
-   if(p.kiti==='cloud'){a.layer.position.x+=pose.scale*aw*.12*life*Math.sin(phase*.6);for(let j=0;j<20;j++){const f=(seeded(j)+phase*.45)%1,x=aw*(seeded(j+40)-.5)*.8,y=ah*(.18+f*.9);fx.moveTo(x,y).lineTo(x-aw*.012,y+ah*.045).stroke({color:palette.secondary,width:Math.max(1,aw*.004),alpha:life*Math.sin(f*Math.PI)*.45});}}
-   if(p.kiti==='door'){for(let j=0;j<12;j++){const f=(seeded(j)+phase*.2)%1;fx.circle(aw*(seeded(j+50)-.5)*f,ah*(seeded(j+90)-.5)*f,aw*(.004+.008*f)).fill({color:palette.light,alpha:life*(1-f)*.65});}}
-   if(p.kiti==='thread'){let x=0,y=ah*.25;for(let j=1;j<=48;j++){const f=j/48,nx=aw*f*.8*life,ny=ah*(.25+.22*Math.sin(f*12-phase)*f*life);fx.moveTo(x,y).lineTo(nx,ny).stroke({color:palette.accent,width:Math.max(1,aw*.006),alpha:life*.8});x=nx;y=ny;}}
-   if(p.kiti==='hand'){a.layer.rotation+=life*.09*Math.sin(phase);a.layer.scale.y*=1+life*.025*Math.sin(phase*1.7);}
-   if(p.kiti==='stone'){a.layer.position.y-=pose.scale*ah*.18*life*(.5+.5*Math.sin(phase));a.layer.rotation+=life*.035*Math.sin(phase*3);}
-   if(p.kiti==='feather'){a.layer.rotation+=life*.24*Math.sin(phase);a.layer.position.x+=pose.scale*aw*.15*life*Math.sin(phase*.7);a.layer.position.y+=pose.scale*ah*.10*life*Math.cos(phase);}
-   if(p.kiti==='hourglass')a.layer.rotation+=life*Math.PI*(.5-.5*Math.cos(phase*.5));
-   projected.set(p.id,{x:(a.layer.position.x-cam.x)*cam.zoom+w/2,y:(a.layer.position.y-cam.y)*cam.zoom+h/2});
-   const im=p.kiti==='eye'&&!p.still&&this.blink.length&&atmos>.10?this.blink[blinkFrame(t*.72)]:a.images;
+   projected.set(p.id,{x:(pose.x-cam.x)*cam.zoom+w/2,y:(pose.y-cam.y)*cam.zoom+h/2});
+   const act=performance(p,t,s.intention,linksPlan,s.overrides,energy),motion=localPose(p.kiti,act,t,sig.beat);
+   const target=this.pieces.find(v=>v.id===act.target),targetPose=target?placement(target,w,h,1,1):null;
+   const dx=targetPose?targetPose.x-pose.x:Math.cos(t*.8)*w*.15,dy=targetPose?targetPose.y-pose.y:Math.sin(t*.6)*h*.15,angle=Math.atan2(dy,dx)-pose.rotation;
+   let im=a.images;
+   if(p.kiti==='eye'&&act.power>.035){if(act.mode==='Regarder'&&this.look.length){const localX=Math.cos(angle)*45,localY=Math.sin(angle)*45;im=this.look[gazeFrame(localX,localY)]??a.images}else if(act.mode==='Dormir')im=this.blink[sleepFrame(act.elapsed*.82)]??a.images;else im=this.blink[blinkFrame(act.elapsed*.88+p.id*.19)]??a.images}
+   a.body.scale.set(a.wings?1:motion.sx,motion.sy);a.body.rotation=motion.rotation;a.body.y=motion.shiftY*a.images.h;
+   drawActor(a.fx,a.piece.kiti,p.kiti==='sprout'&&this.sproutFrames.length&&sproutFrame(act)!==null?{...act,mode:'Frémir'}:act,t,a.images.w,a.images.h,angle,palette.accent,palette.secondary,palette.light);
    a.image.texture=im.normal;a.tint.texture=im.pigment;a.blur.texture=im.blur;a.radial.texture=im.radial;
-   if(a.plant){const {canvas,source,texture,root}=a.plant,ctx=canvas.getContext('2d')!,pw=canvas.width,ph=canvas.height,life=p.still?0:Math.min(1,atmos*1.6),growth=life*(.5+.5*q.climax);ctx.clearRect(0,0,pw,ph);for(let y=0;y<ph;y+=2){const u=y/ph,upper=Math.max(0,1-u/.61),lower=Math.max(0,(u-.59)/.41),dx=pw*life*(.065*upper*upper*Math.sin(t*1.7+u*5)+.018*lower*Math.sin(t*2.2+u*14));const stretch=1+life*.035*upper*Math.sin(t*2.1+u*4);const dy=-ph*.045*growth*upper;ctx.drawImage(source,0,y,pw,Math.min(2,ph-y),(pw-pw*stretch)/2+dx,y+dy,pw*stretch,Math.min(2,ph-y)+.5);}texture.source.update();a.image.texture=texture;root.clear();for(let j=0;j<9;j++){const spread=(j-4)/4,reach=growth*(.09+.13*seeded(j+32)),startX=pw*spread*.12,startY=ph*.23;let x=startX,y=startY;for(let k=1;k<=12;k++){const f=k/12,nx=startX+pw*spread*reach*f+pw*.018*Math.sin(f*9+j+t*.7)*f*growth,ny=startY+ph*reach*f;root.moveTo(x,y).lineTo(nx,ny).stroke({color:palette.secondary,alpha:growth*(1-f)*.52,width:Math.max(.35,1.5*(1-f))});x=nx;y=ny;}}}
    const focused=p.id===cam.focus;
    a.blur.alpha=(focused?.02:.72)*atmos*(.35+.65*Math.min(1,cam.zoom-1));
    a.radial.alpha=cam.transition*atmos*(focused?.12:.40);
    a.tint.tint=rank%3===2?palette.secondary:palette.accent;
-   a.tint.alpha=Math.min(1,fade*(.80+.20*Math.sin(t*.8+rank)+sig.mid*.08));if(a.plant){a.tint.alpha*=.35;a.blur.alpha*=.4;a.radial.alpha*=.4;}
-   if(a.wings){const activity=p.still?0:Math.min(1,atmos*1.7),frequency=.9+energy*1.8+sig.mid*.5;const beat=.5-.5*Math.cos(t*frequency*Math.PI*2);const pulse=activity*(.25+.75*beat);for(const wing of a.wings){wing.layer.scale.x=wing.side===0?1:1-.86*pulse;wing.layer.skew.y=wing.side*.16*pulse;wing.image.tint=paletteMix(0xffffff,0x999999,pulse*.45);wing.tint.tint=a.tint.tint;wing.tint.alpha=a.tint.alpha;wing.blur.alpha=a.blur.alpha;wing.radial.alpha=a.radial.alpha;}}
+   a.tint.alpha=Math.min(1,fade*(.80+.20*Math.sin(t*.8+rank)+sig.mid*.08));
+   if(a.wings){const pulse=act.power*(act.mode==='Battre des ailes'?.5-.5*Math.cos(t*10):.14*(.5+.5*Math.cos(t*3)));for(const wing of a.wings){wing.layer.scale.x=wing.side===0?1:1-.86*pulse;wing.layer.skew.y=wing.side*.12*pulse;wing.image.tint=paletteMix(0xffffff,0x999999,pulse*.35);wing.tint.tint=a.tint.tint;wing.tint.alpha=a.tint.alpha;wing.blur.alpha=a.blur.alpha;wing.radial.alpha=a.radial.alpha}}
+   if(a.sprout){const frame=sproutFrame(act);const active=frame!==null&&this.sproutFrames.length===16;const alpha=active?Math.min(1,act.power*2.8):0;
+    a.sprout.visible=active;a.image.alpha=1-alpha;a.tint.alpha*=1-alpha;a.blur.alpha*=1-alpha;a.radial.alpha*=1-alpha;
+    if(active){a.sprout.texture=this.sproutFrames[frame!];a.sprout.alpha=alpha;a.sprout.scale.set(a.images.h/205);a.sprout.y=a.images.h*.12;a.body.scale.set(1);a.body.y=0;}
+   }
   }
   // Wisps and defocused light pass over the page, without rearranging it.
   for(let i=0;i<this.fog.length;i++){const sp=this.fog[i];sp.position.set(w*(.48+.38*Math.sin(t*.13+i*2.7)),h*(.27+i*.24+.09*Math.sin(t*.18+i)));sp.width=w*(1.60+i*.20);sp.height=h*(.26+i*.04);sp.rotation=-.25+i*.19;sp.tint=i===1?palette.light:0xffffff;sp.alpha=atmos*(.14+.09*q.fusion)}
@@ -101,6 +136,12 @@ export class FilmScene{
   for(let i=0;i<this.glows.length;i++){const sp=this.glows[i];sp.position.set(i? w*.12+Math.sin(t*.19)*w*.16:focal.x,i?h*.13:focal.y);sp.width=w*(i?1.8:.94);sp.height=sp.width;sp.tint=palette.light;sp.alpha=atmos*(i?.19:.14+q.climax*.16+sig.bass*.09)}
   // Pigment dust travels from one static fragment to the next, following the selected camera order.
   this.dust.clear();this.light.clear();
+  // Semantic exchanges follow the actual geometry: rain waters the plant; a thread links two pieces;
+  // orientation and light propagate without changing the actors' anchors.
+  for(const link of linksPlan){const a=projected.get(link.from),b=projected.get(link.to);if(!a||!b||link.kind==='gaze')continue;const amp=envelope(t,link.start,link.start+1.4,link.end-1.6,link.end)*energy;if(amp<.005)continue;
+   if(link.kind==='thread'){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2+Math.sin(t*.9)*scale*.1;this.light.moveTo(a.x,a.y).quadraticCurveTo(mx,my,b.x,b.y).stroke({color:palette.accent,width:1.6,alpha:amp*.75})}
+   for(let j=0;j<20;j++){const f=(t*(link.kind==='rain'?.6:.35)+seeded(j+link.from))%1,x=mix(a.x,b.x,f)+(seeded(j+9)-.5)*scale*.08*Math.sin(Math.PI*f),y=mix(a.y,b.y,f);if(link.kind==='rain'){this.dust.moveTo(x,y).lineTo(x-2,y+7).stroke({color:palette.secondary,width:1.4,alpha:amp*(.3+.6*Math.sin(f*Math.PI))})}else this.dust.circle(x,y,.9+seeded(j+4)*1.8).fill({color:palette.accent,alpha:amp*Math.sin(f*Math.PI)*.74})}
+  }
   const links=Math.max(0,this.order.length-1);
   for(let i=0;i<links;i++){const a=projected.get(this.order[i].id)!,b=projected.get(this.order[i+1].id)!,start=5+i*(13/Math.max(1,links));
    const flow=envelope(t,start,start+1.2,start+3.1,start+5.0)*energy;
@@ -126,5 +167,5 @@ export class FilmScene{
   this.word.position.set(w/2,wy+(1-current.progress)*24);this.word.alpha=current.alpha;this.word.scale.set(w*.98/1000*(.92+current.progress*.08));
   this.wordEcho.position.set(w/2+6*(1-current.progress),wy+8);this.wordEcho.scale.copyFrom(this.word.scale);this.wordEcho.tint=palette.accent;this.wordEcho.alpha=current.alpha*(1-current.progress)*.15;
  }
- dispose(){this.disposed=true;this.playing=false;if(this.ready){this.app.destroy(true,{children:true});for(const im of [...this.textures,...this.blink])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);for(const actor of this.actors)actor.plant?.texture.destroy(true);for(const tx of this.fxTextures)tx.destroy(true);this.wordTexture.destroy(true)}}
+ dispose(){this.disposed=true;this.playing=false;if(this.initialized){this.app.destroy(true,{children:true});this.initialized=false;for(const im of [...this.textures,...this.blink,...this.look])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);for(const tx of this.fxTextures)tx.destroy(true);for(const tx of this.sproutFrames)tx.destroy(false);this.sproutAtlas?.destroy(true);this.wordTexture.destroy(true)}}
 }
