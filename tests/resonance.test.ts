@@ -28,3 +28,9 @@ test('motifs are sized and placed within the viewport and avoid active words',()
  const p=placeEmergence(e,a,[a],360,640,.5,128)!;assert.ok(p.x>0&&p.x<360&&p.y>0&&p.y<640);assert.ok(p.size<=360*.27);assert.ok(p.crowd<=1);
  assert.equal(placeEmergence(e,{...a,x:-300},[],360,640,.5,null),null);
 });
+
+test('anchored motifs attach to the relevant side of their photographic host',()=>{
+ const base={id:'sailWings' as const,anchor:1,side:1 as const,start:3,end:10},a={id:1,x:180,y:300,rx:75,ry:55};
+ const sail=placeEmergence(base,a,[a],360,640,.5,null)!;assert.ok(Math.abs(sail.x-a.x)<25&&sail.y<a.y);
+ const roots=placeEmergence({...base,id:'rootHands'},a,[a],360,640,.5,null)!;assert.ok(roots.y>a.y+a.ry);
+});

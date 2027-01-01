@@ -55,12 +55,17 @@ export type OpticalActor={id:number;x:number;y:number;rx:number;ry:number};
 export function placeEmergence(e:Emergence,actor:OpticalActor,actors:readonly OpticalActor[],width:number,height:number,life:number,wordY:number|null){
  const motif=motifs[e.id],s=Math.min(width,height),motion=motif.motion;
  // Motifs have breathing room; the anchor's photographic silhouette is preserved.
- const size=Math.max(s*.14,Math.min(s*.27,actor.rx*.80+actor.ry*.25));
+ const size=Math.max(s*.16,Math.min(s*.27,actor.rx*.80+actor.ry*.25));
  const pad=size*.54,clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
  if(actor.x+actor.rx<0||actor.x-actor.rx>width||actor.y+actor.ry<0||actor.y-actor.ry>height)return null;
  let x=actor.x+e.side*(motion==='perch'?actor.rx*.42:actor.rx*.77+size*.26);
  let y=actor.y-(motion==='perch'?actor.ry+size*.26:motion==='grow'?actor.ry*.55:actor.ry*.7+size*.18);
  if(y<pad&&actor.y+actor.ry+size*.6<height) y=actor.y+actor.ry+size*.2;
+ // Certain metaphors literally grow from a meaningful part of their host.
+ if(e.id==='sailWings'){x=actor.x+e.side*actor.rx*.09;y=actor.y-actor.ry*.60;}
+ if(e.id==='rootHands'){x=actor.x+e.side*actor.rx*.14;y=actor.y+actor.ry+size*.16;}
+ if(e.id==='crowFlower'||e.id==='lighthouse'||e.id==='palmHouse'){x=actor.x+e.side*actor.rx*.25;y=actor.y-actor.ry-size*.27;}
+ if(e.id==='buoy'||e.id==='fishingNet'){x=actor.x+e.side*actor.rx*.54;y=actor.y+actor.ry*.32;}
  const partner=actors.find(a=>a.id===e.partner);
  if(partner&&motion!=='perch'){
   const dx=partner.x-actor.x,dy=partner.y-actor.y,d=Math.max(1,Math.hypot(dx,dy));

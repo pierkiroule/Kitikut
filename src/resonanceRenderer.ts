@@ -19,7 +19,7 @@ function compile(motif:Motif):Atlas{
   const water=Math.max(0,Math.min(1,(progress-.35)*1.65));
   for(let j=0;j<washes.length;j++){
    const {path,rgb}=washes[j];ctx.save();ctx.clip(path);ctx.globalAlpha=water;
-   const g=ctx.createRadialGradient(36+j*12,32+j*9,2,47,51,66);g.addColorStop(0,'rgba('+rgb+',.47)');g.addColorStop(.52,'rgba('+rgb+',.30)');g.addColorStop(.88,'rgba('+rgb+',.57)');g.addColorStop(1,'rgba('+rgb+',.23)');ctx.fillStyle=g;ctx.fillRect(-6,-6,112,112);
+   const g=ctx.createRadialGradient(36+j*12,32+j*9,2,47,51,66);g.addColorStop(0,'rgba('+rgb+',.64)');g.addColorStop(.52,'rgba('+rgb+',.43)');g.addColorStop(.88,'rgba('+rgb+',.68)');g.addColorStop(1,'rgba('+rgb+',.32)');ctx.fillStyle=g;ctx.fillRect(-6,-6,112,112);
    for(let i=0;i<220;i++){ctx.fillStyle='rgba('+rgb+','+(.035+rand(i+78)*.10)+')';ctx.beginPath();ctx.ellipse(rand(i*4+1)*100,rand(i*4+2)*100,.3+rand(i*4+3)*1.5,.25+rand(i*4+4)*1.1,rand(i+7)*6.28,0,Math.PI*2);ctx.fill()}
    ctx.strokeStyle='rgba('+rgb+',.26)';ctx.lineWidth=1.5;ctx.stroke(path);ctx.restore();
   }
@@ -27,7 +27,7 @@ function compile(motif:Motif):Atlas{
   let remaining=total*progress;
   for(let i=0;i<paths.length;i++){
    const {path,length}=paths[i];if(remaining<=0)break;
-   ctx.lineWidth=.85+rand(i*9+17)*.48;
+   ctx.lineWidth=1.05+rand(i*9+17)*.55;
    const drawn=Math.min(length,remaining);if(drawn<length)ctx.setLineDash([drawn,length+4]);else ctx.setLineDash([]);
    ctx.stroke(path);remaining-=length;
   }
