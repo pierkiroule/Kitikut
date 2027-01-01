@@ -5,7 +5,7 @@ import {isPhotoId,photoFrame,validPhotoMeta,type PhotoId,type PhotoManifest,type
 import {activeLinks,particleBudget,type ParticlePoint} from './particleField';
 import {ParticleRenderer} from './particleRenderer';
 import {ContourBank,ContourEffect} from './contourRenderer';
-import {filmPatina,noise} from './contourModel';
+import {filmPatina,noise,contourGrainLimit} from './contourModel';
 import {relations,performance,localPose,sproutFrame,type Act} from './sprites';
 import {DURATION,FilmSettings,shot,presets,envelope,paletteMix,wordAt,mix} from './choreo';
 import {dreamPalettes,autoPalette,camera,focalOrder,placement,pigment,detailMask} from './dream';
@@ -156,12 +156,13 @@ export class FilmScene{
    if(p.kiti==='eye'&&act.power>.035){if(act.mode==='Regarder'&&this.look.length){const localX=Math.cos(angle)*45,localY=Math.sin(angle)*45;im=this.look[gazeFrame(localX,localY)]??a.images}else if(act.mode==='Dormir')im=this.blink[sleepFrame(act.elapsed*.82)]??a.images;else im=this.blink[blinkFrame(act.elapsed*.88+p.id*.19)]??a.images}
    a.body.scale.set(a.wings?1:motion.sx,motion.sy);a.body.rotation=motion.rotation;a.body.y=motion.shiftY*a.images.h;
    drawActor(a.fx,a.piece.kiti,p.kiti==='sprout'&&this.sproutFrames.length&&sproutFrame(act)!==null?{...act,mode:'Frémir'}:act,t,a.images.w,a.images.h,angle,palette.accent,palette.secondary,palette.light,!!a.photo&&act.power>0);
+   a.fx.alpha=.52;
    a.image.texture=im.normal;a.tint.texture=im.pigment;a.blur.texture=im.blur;a.radial.texture=im.radial;
    const focused=p.id===cam.focus;
-   a.blur.alpha=(focused?.02:.72)*atmos*(.35+.65*Math.min(1,cam.zoom-1));
-   a.radial.alpha=cam.transition*atmos*(focused?.12:.40);
+   a.blur.alpha=(focused?.02:.34)*atmos*(.35+.65*Math.min(1,cam.zoom-1));
+   a.radial.alpha=cam.transition*atmos*(focused?.08:.20);
    a.tint.tint=rank%3===2?palette.secondary:palette.accent;
-   a.tint.alpha=Math.min(1,fade*(.80+.20*Math.sin(t*.8+rank)+sig.mid*.08));
+   a.tint.alpha=Math.min(.48,fade*(.38+.10*Math.sin(t*.8+rank)+sig.mid*.035));
    if(a.wings){const pulse=act.power*(act.mode==='Battre des ailes'?.5-.5*Math.cos(t*10):.14*(.5+.5*Math.cos(t*3)));for(const wing of a.wings){wing.layer.scale.x=wing.side===0?1:1-.86*pulse;wing.layer.skew.y=wing.side*.12*pulse;wing.image.tint=paletteMix(0xffffff,0x999999,pulse*.35);wing.tint.tint=a.tint.tint;wing.tint.alpha=a.tint.alpha;wing.blur.alpha=a.blur.alpha;wing.radial.alpha=a.radial.alpha}}
    if(a.photo&&isPhotoId(p.kiti)){
     const photo=this.photoAtlases.get(p.kiti)!,frame=photoFrame(p.kiti,act,photo.frames.length,photo.meta.frameMs);
@@ -177,18 +178,18 @@ export class FilmScene{
     if(active){a.sprout.texture=this.sproutFrames[frame!];a.sprout.alpha=alpha;a.sprout.scale.set(a.images.h/205);a.sprout.y=a.images.h*.12;a.body.scale.set(1);a.body.y=0;}
    }
    const optical=a.sprout?.visible&&a.sprout.alpha>.35?a.sprout:a.photo?.visible&&a.photo.alpha>.35?a.photo:a.image;
-   contourGrains+=a.contour.draw(optical,a.body,t,act,s.intention,atmos,q.climax,q.fusion,sig.beat,p.id,palette,software);
+   contourGrains+=a.contour.draw(optical,a.body,t,act,s.intention,atmos,q.climax,q.fusion,sig.beat,p.id,palette,contourGrainLimit(this.actors.length,software),focused);
    if(a.contour.back.visible)contourCount++;
   }
   this.app.canvas.dataset.contours=String(contourCount);this.app.canvas.dataset.contourGrains=String(contourGrains);
   // Wisps and defocused light pass over the page, without rearranging it.
-  for(let i=0;i<this.fog.length;i++){const sp=this.fog[i];sp.position.set(w*(.48+.38*Math.sin(t*.13+i*2.7)),h*(.27+i*.24+.09*Math.sin(t*.18+i)));sp.width=w*(1.60+i*.20);sp.height=h*(.26+i*.04);sp.rotation=-.25+i*.19;sp.tint=i===1?palette.light:0xffffff;sp.alpha=atmos*(.14+.09*q.fusion)}
+  for(let i=0;i<this.fog.length;i++){const sp=this.fog[i];sp.position.set(w*(.48+.38*Math.sin(t*.13+i*2.7)),h*(.27+i*.24+.09*Math.sin(t*.18+i)));sp.width=w*(1.60+i*.20);sp.height=h*(.26+i*.04);sp.rotation=-.25+i*.19;sp.tint=i===1?palette.light:0xffffff;sp.alpha=atmos*(.065+.035*q.fusion)}
   const focal=projected.get(cam.focus??-1)??{x:w/2,y:h/2};
-  for(let i=0;i<this.glows.length;i++){const sp=this.glows[i];sp.position.set(i? w*.12+Math.sin(t*.19)*w*.16:focal.x,i?h*.13:focal.y);sp.width=w*(i?1.8:.94);sp.height=sp.width;sp.tint=palette.light;sp.alpha=atmos*(i?.19:.14+q.climax*.16+sig.bass*.09)}
+  for(let i=0;i<this.glows.length;i++){const sp=this.glows[i];sp.position.set(i? w*.12+Math.sin(t*.19)*w*.16:focal.x,i?h*.13:focal.y);sp.width=w*(i?1.8:.94);sp.height=sp.width;sp.tint=palette.light;sp.alpha=atmos*(i?.065:.055+q.climax*.065+sig.bass*.025)}
   // Particle positions are derived from film time: seeking and video export stay deterministic.
   this.dust.clear();this.light.clear();
   const links=activeLinks(particleActors,linksPlan,this.order.map(v=>v.id),t,energy);
-  for(const link of links)if(link.kind==='thread'){const a=link.from,b=link.to,mx=(a.x+b.x)/2,my=(a.y+b.y)/2+Math.sin(t*.9)*scale*.1;this.light.moveTo(a.x,a.y).quadraticCurveTo(mx,my,b.x,b.y).stroke({color:palette.accent,width:1.1,alpha:link.power*.45})}
+  for(const link of links)if(link.kind==='thread'){const a=link.from,b=link.to,mx=(a.x+b.x)/2,my=(a.y+b.y)/2+Math.sin(t*.9)*scale*.1;this.light.moveTo(a.x,a.y).quadraticCurveTo(mx,my,b.x,b.y).stroke({color:palette.accent,width:1.1,alpha:link.power*.24})}
   const count=this.particles?.draw({time:t,width:w,height:h,budget:particleBudget(w,h,software),energy,atmos,climax:q.climax,fusion:q.fusion,transition:cam.transition,intention:s.intention,actors:particleActors,links,focal,signal:sig},palette)??0;
   this.app.canvas.dataset.particles=String(count);
   // Aged 1920s–30s optical film: slow emulsion drift, a warm veil, fine wandering scratches.

@@ -2,6 +2,7 @@ import {Container,Sprite,Texture,Rectangle} from 'pixi.js';
 import {contourMap,contourMood,edgeGrain,noise,type EdgePoint} from './contourModel';
 import type {Intention} from './kitModel';
 import type {Act} from './sprites';
+import {paletteMix} from './choreo';
 type Profile={base:Texture;wash:Texture;rim:Texture;points:EdgePoint[];w:number;h:number;innerW:number;innerH:number;pad:number};
 type Colors={paper:number;accent:number;secondary:number;light:number};
 const canvas=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -37,7 +38,7 @@ export class ContourBank{
 export class ContourEffect{
  readonly back=new Container();readonly front=new Container();private wash=new Sprite(Texture.EMPTY);private echo=new Sprite(Texture.EMPTY);private rim=new Sprite(Texture.EMPTY);private grains:Sprite[]=[];
  constructor(private bank:ContourBank){this.back.addChild(this.echo,this.wash);this.front.addChild(this.rim);this.back.visible=this.front.visible=false;}
- draw(image:Sprite,body:Container,t:number,act:Act,intent:Intention,atmos:number,climax:number,fusion:number,beat:number,seed:number,palette:Colors,software:boolean){
+ draw(image:Sprite,body:Container,t:number,act:Act,intent:Intention,atmos:number,climax:number,fusion:number,beat:number,seed:number,palette:Colors,maxGrains:number,focused:boolean){
   const mood=contourMood(t,act,intent,atmos,climax,fusion,beat,seed);
   if(mood.halo<.009&&mood.dissolve<.009){this.back.visible=this.front.visible=false;return 0}
   const p=this.bank.get(image.texture);if(!p){this.back.visible=this.front.visible=false;return 0}
@@ -51,18 +52,18 @@ export class ContourEffect{
    sprite.anchor.set(ax,ay);sprite.position.copyFrom(image.position);sprite.width=p.w*sx;sprite.height=p.h*sy;
   }
   // Diffused pigment follows the true silhouette. Two offset passes read as halation, not an outline.
-  this.wash.tint=palette.accent;this.wash.alpha=mood.halo*.80;
-  this.echo.tint=palette.secondary;this.echo.alpha=mood.halo*.45;
+  this.wash.tint=paletteMix(palette.paper,palette.accent,.35);this.wash.alpha=mood.halo*(focused?.64:.32);
+  this.echo.tint=paletteMix(palette.paper,palette.secondary,.24);this.echo.alpha=mood.halo*(focused?.24:.12);
   this.echo.position.set(image.x+Math.sin(t*.57+seed)*iw*.018,image.y+Math.cos(t*.43+seed)*ih*.025);
   this.echo.scale.set(this.echo.scale.x*(1+mood.breath*.10),this.echo.scale.y*(1+mood.breath*.10));
   // A paper-colored matte partially erodes only the noisy perimeter, not the photographic interior.
-  this.rim.tint=palette.paper;this.rim.alpha=mood.rim*.72;
-  const count=Math.floor((software?35:55)*Math.min(1,mood.dissolve*1.6));
+  this.rim.tint=palette.paper;this.rim.alpha=mood.rim*.50;
+  const count=Math.floor(maxGrains*Math.min(1,mood.dissolve*1.8)*(focused?1:.75));
   for(let i=0;i<count;i++){
    let sp=this.grains[i];if(!sp){sp=new Sprite(this.bank.grain);sp.anchor.set(.5);this.grains.push(sp);this.front.addChild(sp)}
    const pt=p.points[Math.min(p.points.length-1,Math.floor(noise(i*13+seed*53)*p.points.length))],g=edgeGrain(pt,t,i,seed,mood.speed,mood.spread);
    sp.visible=true;sp.position.set(image.x+(g.x-p.pad-image.anchor.x*p.innerW)*sx,image.y+(g.y-p.pad-image.anchor.y*p.innerH)*sy);
-   const size=(Math.abs(sx)+Math.abs(sy))*.5*g.size*(.8+g.life*.6);sp.scale.set(size*g.stretch/32,size/32);sp.rotation=g.angle;sp.alpha=g.alpha*mood.dissolve*.95;sp.tint=i%7===0?palette.light:i%3===0?palette.secondary:palette.accent;
+   const size=(Math.abs(sx)+Math.abs(sy))*.5*g.size*(.8+g.life*.6);sp.scale.set(size*g.stretch/32,size/32);sp.rotation=g.angle;sp.alpha=g.alpha*mood.dissolve*.48;sp.tint=paletteMix(palette.paper,i%3===0?palette.secondary:palette.accent,.55);
   }
   for(let i=count;i<this.grains.length;i++)this.grains[i].visible=false;
   return count;

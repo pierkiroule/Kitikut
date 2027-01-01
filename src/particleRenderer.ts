@@ -1,6 +1,7 @@
 import {Container,Sprite,Texture,Rectangle} from 'pixi.js';
 import {sampleParticles,type Field,type ParticleShape,type ParticleLayer,type ParticleColor} from './particleField';
-type Colors={accent:number;secondary:number;light:number};
+import {paletteMix} from './choreo';
+type Colors={accent:number;secondary:number;light:number;paper:number};
 // All four procedural optical marks share one tiny texture source.
 function particleAtlas(){
  const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d')!;
@@ -16,7 +17,7 @@ export class ParticleRenderer{
  readonly back=new Container();readonly front=new Container();private atlas=particleAtlas();private pools:[Sprite[],Sprite[]]=[[],[]];private used:[number,number]=[0,0];private previous:[number,number]=[0,0];
  draw(field:Field,palette:Colors){
   this.used[0]=this.used[1]=0;
-  const colors=[palette.accent,palette.secondary,palette.light];
+  const colors=[paletteMix(palette.paper,palette.accent,.64),paletteMix(palette.paper,palette.secondary,.56),palette.light];
   const emit=(layer:ParticleLayer,shape:ParticleShape,color:ParticleColor,x:number,y:number,size:number,stretch:number,rotation:number,alpha:number)=>{
    const i=this.used[layer]++,pool=this.pools[layer];
    let sp=pool[i];if(!sp){sp=new Sprite(this.atlas.frames[shape]);sp.anchor.set(.5);pool.push(sp);(layer?this.front:this.back).addChild(sp)}

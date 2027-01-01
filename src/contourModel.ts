@@ -18,10 +18,10 @@ export function contourMap(alpha:Uint8Array,w:number,h:number):ContourMap{
  const outer=distance(alpha,w,h,true),inner=distance(alpha,w,h,false),wash=new Uint8Array(w*h),rim=new Uint8Array(w*h),points:EdgePoint[]=[];
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
   const k=y*w+x,inside=alpha[k]>96,d=outer[k],di=inner[k],grain=noise(k),cloud=.83+.17*Math.sin(x*.29+y*.21)*Math.cos(y*.18-x*.17);
-  if(!inside&&d<25){const wide=Math.exp(-d*d/110),near=Math.exp(-d*d/17);wash[k]=Math.round(255*clamp01((wide*.53+near*.32)*cloud*(.84+grain*.16)*(1-smooth(d/25))))}
+  if(!inside&&d<15){const wide=Math.exp(-d*d/38),near=Math.exp(-d*d/9);wash[k]=Math.round(255*clamp01((wide*.40+near*.25)*cloud*(.84+grain*.16)*(1-smooth(d/15))))}
   // A deliberately irregular emulsion rim: translucent on both sides, never a hard outline.
   const rd=inside?di:d;
-  if(rd<5.4)rim[k]=Math.round(255*Math.exp(-rd*rd/8.5)*(.22+.78*grain)*(inside?1:.62));
+  if(rd<3.6)rim[k]=Math.round(255*Math.exp(-rd*rd/4.5)*(.22+.78*grain)*(inside?1:.62));
   if(inside&&di<=1.5){
    const dx=inner[k-1]-inner[k+1],dy=inner[k-w]-inner[k+w],len=Math.hypot(dx,dy);
    if(len>.1)points.push({x,y,nx:dx/len,ny:dy/len});
@@ -40,15 +40,18 @@ const style:Record<Intention,{halo:number;dissolve:number;speed:number;spread:nu
 };
 export function contourMood(t:number,act:Act,intent:Intention,atmos:number,climax:number,fusion:number,beat:number,seed:number){
  const p=style[intent],breath=.83+.17*Math.sin(t*.85*p.speed+seed*.8),power=act.mode==='Immobile'?0:clamp01(act.power),amp=clamp01(atmos)*power;
- return {halo:clamp01(amp*(.82+.42*climax+.20*fusion)*p.halo*breath),rim:clamp01(amp*(.42+.5*fusion+.48*climax)*p.dissolve),dissolve:clamp01(amp*(.64+.65*climax+.18*fusion)*p.dissolve),spread:p.spread*(1+.14*clamp01(beat)),speed:p.speed,breath};
+ return {halo:.32*clamp01(amp*(.82+.42*climax+.20*fusion)*p.halo*breath),rim:.42*clamp01(amp*(.42+.5*fusion+.48*climax)*p.dissolve),dissolve:.65*clamp01(amp*(.64+.65*climax+.18*fusion)*p.dissolve),spread:p.spread*(1+.14*clamp01(beat)),speed:p.speed,breath};
 }
 export function edgeGrain(point:EdgePoint,t:number,i:number,seed:number,speed:number,spread:number){
  const k=i*7+seed*137,life=((noise(k)+t*(.22+noise(k+1)*.16)*speed)%1+1)%1;
- const travel=(2+life*(7+noise(k+2)*19))*spread,drift=Math.sin(life*4+t*.6+noise(k+3)*6.28)*life*5;
- return {x:point.x+point.nx*travel-point.ny*drift,y:point.y+point.ny*travel+point.nx*drift,life,alpha:Math.sin(Math.PI*life)**.7*(.50+.50*noise(k+4)),size:.75+noise(k+5)*1.8,stretch:1+noise(k+6)*1.6,angle:Math.atan2(point.ny,point.nx)};
+ const travel=(2+life*(4+noise(k+2)*10))*spread,drift=Math.sin(life*4+t*.6+noise(k+3)*6.28)*life*5;
+ return {x:point.x+point.nx*travel-point.ny*drift,y:point.y+point.ny*travel+point.nx*drift,life,alpha:Math.sin(Math.PI*life)**.7*(.50+.50*noise(k+4)),size:.55+noise(k+5)*1.15,stretch:1+noise(k+6)*1.6,angle:Math.atan2(point.ny,point.nx)};
 }
 // A gentle, bounded film-gate patina, not a strobe or a displaced collage.
 export function filmPatina(t:number,energy:number,atmos:number){
  const a=clamp01(energy),b=clamp01(atmos);
- return {grain:.12+b*.17,vignette:.15+a*.13+b*.24,veil:a*(.014+.014*(.5+.5*Math.sin(t*.61))),scratch:a*b*.18,driftX:Math.sin(t*.92)*1.8*a,driftY:Math.cos(t*.73)*1.4*a};
+ return {grain:.12+b*.12,vignette:.12+a*.08+b*.16,veil:a*(.014+.014*(.5+.5*Math.sin(t*.61))),scratch:a*b*.12,driftX:Math.sin(t*.92)*1.8*a,driftY:Math.cos(t*.73)*1.4*a};
 }
+
+// One shared edge-grain budget, independent of the number of fragments.
+export function contourGrainLimit(actors:number,software:boolean){return Math.max(0,Math.floor((software?24:36)/Math.max(1,actors)))}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {contourMap,contourMood,edgeGrain,filmPatina} from '../src/contourModel.ts';
+import {contourMap,contourMood,edgeGrain,filmPatina,contourGrainLimit} from '../src/contourModel.ts';
 const w=60,h=60,alpha=new Uint8Array(w*h);
 for(let y=18;y<42;y++)for(let x=19;x<41;x++)alpha[y*w+x]=255;
 test('halo and dissolution are tied to the actual silhouette, including outward normals',()=>{
@@ -29,4 +29,9 @@ test('contour effects respect still actors and are shaped by intentions',()=>{
 test('patina is bounded, deterministic, and does not drift or scratch at zero intensity',()=>{
  for(let t=0;t<=30;t+=.25){const p=filmPatina(t,1,1);assert.ok(p.veil<=.03&&p.scratch<=.18&&p.vignette<=.54);assert.deepEqual(p,filmPatina(t,1,1))}
  const idle=filmPatina(6,0,0);assert.equal(idle.scratch,0);assert.equal(idle.veil,0);assert.equal(Math.abs(idle.driftX),0);assert.equal(Math.abs(idle.driftY),0);
+});
+
+test('restrained optical treatment has a shared edge budget and a low halo ceiling',()=>{
+ for(const count of [1,5,12,30]){assert.ok(contourGrainLimit(count,false)*count<=36);assert.ok(contourGrainLimit(count,true)*count<=24)}
+ const mood=contourMood(18,{mode:'Grandir',power:1,elapsed:4},'Transformer',1,1,1,1,2);assert.ok(mood.halo<=.32&&mood.rim<=.42&&mood.dissolve<=.65);
 });

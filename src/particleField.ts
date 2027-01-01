@@ -25,7 +25,7 @@ const profile:Record<Intention,{speed:number;curl:number;lift:number;spread:numb
 // Fixed upper bounds, no particle spawning or growing allocations over time.
 export function particleBudget(width:number,height:number,software=false){
  const short=Math.min(width,height);
- return software?(short<450?450:560):short<450?640:short<700?800:960;
+ return software?(short<450?72:96):short<450?96:short<700?120:144;
 }
 export function activeLinks(actors:ParticlePoint[],relations:Relation[],order:number[],t:number,energy:number):ParticleLink[]{
  const byId=new Map(actors.map(a=>[a.id,a])),links:ParticleLink[]=[];
@@ -45,17 +45,17 @@ export function sampleParticles(f:Field,emit:ParticleSink){
  const {width:w,height:h,time:t,links,signal:s}=f,actors=f.actors.filter(a=>a.act.power>.006&&a.x+a.radius*1.5>=0&&a.x-a.radius*1.5<=w&&a.y+a.radius*1.5>=0&&a.y-a.radius*1.5<=h),scale=Math.min(w,h),p=profile[f.intention];
  const budget=Math.max(0,Math.floor(f.budget)),energy=clamp01(f.energy),atmos=clamp01(f.atmos);
  if(!budget||!energy||!atmos||w<=0||h<=0)return;
- const temporal=.65+.35*f.climax,breath=.9+.1*Math.sin(t*.85),audio=1+Math.min(1,s.high)*.4+Math.min(1,s.bass)*.14;
- const amount=Math.max(0,Math.min(budget,Math.ceil(budget*(.88+.12*f.climax))));
- const ambient=Math.floor(amount*(links.length?.40:.45)),burst=Math.floor(amount*(.13+.07*f.climax)),flow=links.length?Math.floor(amount*.27):0,aura=amount-ambient-flow-burst;
+ const temporal=.65+.35*f.climax,breath=.9+.1*Math.sin(t*.85),audio=1+Math.min(1,s.high)*.12+Math.min(1,s.bass)*.05;
+ const amount=Math.max(0,Math.min(budget,Math.ceil(budget*(.38+.38*energy+.24*f.climax))));
+ const ambient=Math.floor(amount*(links.length?.36:.42)),burst=Math.floor(amount*(.055+.045*f.climax)),flow=links.length?Math.floor(amount*.27):0,aura=amount-ambient-flow-burst;
  const safe:ParticleSink=(layer,shape,color,x,y,size,stretch,rotation,alpha)=>{
-  if(alpha>.012&&x>-size*stretch&&x<w+size*stretch&&y>-size*stretch&&y<h+size*stretch)emit(layer,shape,color,x,y,size*(shape===1?1.38:shape===2?1.24:1.55),stretch,rotation,clamp01(alpha*(shape===1?1.4:1.65)));
+  if(alpha>.012&&x>-size*stretch&&x<w+size*stretch&&y>-size*stretch&&y<h+size*stretch)emit(layer,shape,color,x,y,size*(shape===1?.60:shape===2?.76:shape===3?.62:.72),stretch,rotation,Math.min(.36,alpha*(shape===1?.34:shape===3?.30:.49)));
  };
  // Several depths travel at different speeds, like pigment suspended in a beam of light.
  for(let i=0;i<ambient;i++){
   const k=i*9,depth=r(k+1),life=fract(r(k)+t*(.018+depth*.035)*p.speed),front=i%2===0;
   const x=w*(r(k+2)*1.12-.06)+Math.sin(t*.38*p.speed+i*1.6+life*3)*scale*(.018+depth*.055)*p.curl;
-  const y=h*(1.09-life*1.18),soft=i%11===0,glint=i%13===0,shape:ParticleShape=soft?1:glint?3:0;
+  const y=h*(1.09-life*1.18),soft=i%11===0,glint=i%23===0,shape:ParticleShape=soft?1:glint?3:0;
   const size=scale*(soft?.022+depth*.045:glint?.012+depth*.014:.0055+depth*.009)*audio;
   const col:ParticleColor=soft?i%3===0?2:i%2===0?0:1:i%3===0?1:0;
   const alpha=atmos*Math.sin(Math.PI*life)*(soft?.30+depth*.20:front?.52+depth*.36:.44+depth*.36)*breath;
@@ -79,7 +79,7 @@ export function sampleParticles(f:Field,emit:ParticleSink){
    else if(rise)y-=life*scale*.11*p.lift;
    else if(rock){x=actor.x+Math.cos(angle)*spread*1.05;y=actor.y+Math.sin(angle)*spread*.75}
    else y-=life*scale*.035*p.lift;
-   const glow=i%10===0,star=i%9===0,shape:ParticleShape=rain||sand?2:glow?1:star?3:thread&&i%3===0?2:0;
+   const glow=i%10===0,star=i%19===0,shape:ParticleShape=rain||sand?2:glow?1:star?3:thread&&i%3===0?2:0;
    const color:ParticleColor=glow?(i%3===0?2:0):rain?1:i%4===0?1:0;
    const size=scale*(glow?.028+r(k+4)*.026:star?.012+r(k+4)*.010:.006+r(k+4)*.009)*audio;
    const alpha=amp*temporal*Math.sin(Math.PI*life)*(glow?.28:.43+r(k+5)*.49);
@@ -95,7 +95,7 @@ export function sampleParticles(f:Field,emit:ParticleSink){
    const bend=(r(k+2)-.5)*scale*(thread?.055:gaze?.075:.22)*wave*p.spread;
    const swirl=Math.sin(life*7+t*.65+r(k+3)*tau)*scale*(rain?.02:.047)*wave*p.curl;
    const x=mix(l.from.x,l.to.x,life)+nx*(bend+swirl),y=mix(l.from.y,l.to.y,life)+ny*(bend+swirl)-Math.sin(Math.PI*life)*scale*(rain?.005:.035);
-   const shape:ParticleShape=rain||i%4===0?2:i%12===0?1:i%7===0?3:0;
+   const shape:ParticleShape=rain||i%4===0?2:i%12===0?1:i%23===0?3:0;
    const color:ParticleColor=light&&i%3===0?2:rain||i%5===0?1:0;
    const size=scale*(shape===1?.026+r(k+4)*.020:shape===3?.011+r(k+4)*.011:.006+r(k+4)*.008)*audio;
    const alpha=l.power*wave*(shape===1?.38:.49+r(k+5)*.44);
@@ -107,7 +107,7 @@ export function sampleParticles(f:Field,emit:ParticleSink){
  for(let i=0;i<burst;i++){
   const k=1307+i*13,life=fract(r(k)+t*(.12+r(k+1)*.14)*p.speed),theta=r(k+2)*tau+life*.45*p.curl;
   const distance=scale*(.07+life*(.29+r(k+3)*.38)),x=f.focal.x+Math.cos(theta)*distance,y=f.focal.y+Math.sin(theta)*distance;
-  const shape:ParticleShape=i%8===0?1:i%4===0?3:i%3===0?2:0;
+  const shape:ParticleShape=i%8===0?1:i%13===0?3:i%3===0?2:0;
   const size=scale*(shape===1?.034+r(k+4)*.032:shape===3?.014+r(k+4)*.011:.006+r(k+4)*.008)*audio;
   safe(i%3===0?0:1,shape,i%7===0?2:i%4===0?1:0,x,y,size,shape===2?2.2:1,theta,atmos*climax*Math.sin(Math.PI*life)*(.48+r(k+5)*.48));
  }
