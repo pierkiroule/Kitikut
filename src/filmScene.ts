@@ -61,7 +61,7 @@ function drawActor(g:Graphics,id:KitiId,act:Act,t:number,w:number,h:number,angle
  }
 }
 export class FilmScene{
- app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;private photoAtlases=new Map<PhotoId,PhotoAtlas>();private photoMasks:Texture[]=[];private particles:ParticleRenderer|null=null;private contours:ContourBank|null=null;private patina=new Graphics();
+ app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;private photoAtlases=new Map<PhotoId,PhotoAtlas>();private photoMasks:Texture[]=[];private particles:ParticleRenderer|null=null;private contours:ContourBank|null=null;private patina=new Container();private veil:Sprite|null=null;private scratches:Sprite[]=[];
  world=new Container();back=new Graphics();dust=new Graphics();light=new Graphics();fog:Sprite[]=[];glows:Sprite[]=[];grain:Sprite|null=null;vignette:Sprite|null=null;
  wordCanvas=cvs(1000,320);wordTexture=Texture.from(this.wordCanvas);word=new Sprite(this.wordTexture);wordEcho=new Sprite(this.wordTexture);wordKey='';
  order:Piece[];signal:()=>Signal=()=>silent;last=0;private fxTextures:Texture[]=[];private dirty=true;private renderedW=0;private renderedH=0;
@@ -121,7 +121,9 @@ export class FilmScene{
   for(let i=0;i<3;i++){const sp=new Sprite(ft);sp.anchor.set(.5);this.fog.push(sp);this.app.stage.addChild(sp)}
   for(let i=0;i<2;i++){const sp=new Sprite(gt);sp.anchor.set(.5);this.glows.push(sp);this.app.stage.addChild(sp)}
   this.grain=new Sprite(nt);this.vignette=new Sprite(vt);this.grain.blendMode='multiply';
-  this.app.stage.addChild(this.light,this.dust,this.particles!.front,this.grain,this.patina,this.vignette,this.wordEcho,this.word);
+  const warm=cvs(2,2),wc=warm.getContext('2d')!;wc.fillStyle='#b89564';wc.fillRect(0,0,2,2);const warmTexture=Texture.from(warm);this.fxTextures.push(warmTexture);this.veil=new Sprite(warmTexture);this.veil.visible=false;this.patina.addChild(this.veil);
+  for(let i=0;i<4;i++){const c=cvs(8,256),ctx=c.getContext('2d')!,g=ctx.createLinearGradient(0,0,0,256);const color=i%2?'253,246,228':'93,81,62';g.addColorStop(0,'rgba('+color+',0)');g.addColorStop(.12,'rgba('+color+',.7)');g.addColorStop(.55,'rgba('+color+',1)');g.addColorStop(.88,'rgba('+color+',.6)');g.addColorStop(1,'rgba('+color+',0)');ctx.strokeStyle=g;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(4,0);ctx.quadraticCurveTo(3.2,110,4.6,256);ctx.stroke();const tx=Texture.from(c);this.fxTextures.push(tx);const sp=new Sprite(tx);sp.anchor.set(.5,0);sp.visible=false;this.patina.addChild(sp);this.scratches.push(sp)}
+  this.app.stage.addChild(this.light,this.dust,this.particles!.front,this.patina,this.grain,this.vignette,this.wordEcho,this.word);
   // Prewarm only the assets used in this collage; the masks are small and cached by texture.
   for(const a of this.actors){this.contours!.get(a.images.normal);if(a.photo&&isPhotoId(a.piece.kiti))for(const frame of this.photoAtlases.get(a.piece.kiti)?.frames??[])this.contours!.get(frame)}
   for(const im of [...this.blink,...this.look])this.contours!.get(im.normal);for(const frame of this.sproutFrames)this.contours!.get(frame);
@@ -191,13 +193,12 @@ export class FilmScene{
   this.app.canvas.dataset.particles=String(count);
   // Aged 1920s–30s optical film: slow emulsion drift, a warm veil, fine wandering scratches.
   const patina=filmPatina(t,energy,atmos);
-  if(this.grain){this.grain.width=w+6;this.grain.height=h+6;this.grain.position.set(-3+patina.driftX,-3+patina.driftY);this.grain.alpha=patina.grain}
+  if(this.grain){this.grain.width=w;this.grain.height=h;this.grain.alpha=patina.grain}
   if(this.vignette){this.vignette.width=w;this.vignette.height=h;this.vignette.alpha=patina.vignette}
-  this.patina.clear();
-  if(patina.veil>.001)this.patina.rect(0,0,w,h).fill({color:0xb89564,alpha:patina.veil});
-  for(let i=0;i<4;i++){const period=5.1+i*.7,cycle=Math.floor((t+i*1.4)/period),phase=(t+i*1.4)%period,opacity=envelope(phase,.12,.52,1.3,1.85)*patina.scratch;
-   if(opacity<.003)continue;const k=cycle*47+i*151,x=w*(.04+noise(k)*.92)+Math.sin(t*.58+i)*1.7,y=h*noise(k+4)*.36,len=h*(.25+noise(k+7)*.56);
-   this.patina.moveTo(x,y).quadraticCurveTo(x+(noise(k+2)-.5)*2,y+len*.48,x+Math.sin(i+t*.4)*1.1,y+len).stroke({color:i%2?0x5d513e:0xfdf6e4,width:i===0?.85:.55,alpha:opacity});
+  if(this.veil){this.veil.visible=patina.veil>.001;this.veil.width=w;this.veil.height=h;this.veil.alpha=patina.veil}
+  for(let i=0;i<this.scratches.length;i++){const sp=this.scratches[i],period=5.1+i*.7,cycle=Math.floor((t+i*1.4)/period),phase=(t+i*1.4)%period,opacity=envelope(phase,.12,.52,1.3,1.85)*patina.scratch;
+   sp.visible=opacity>.003;if(!sp.visible)continue;const k=cycle*47+i*151,x=w*(.04+noise(k)*.92)+patina.driftX,y=h*noise(k+4)*.36,len=h*(.25+noise(k+7)*.56);
+   sp.position.set(x,y);sp.width=i===0?3.5:2.5;sp.height=len;sp.alpha=opacity;
   }
   // Oversized, readable typography: ink outline, saturated pigment, a soft cinematic shadow.
   const current=wordAt(t,s.words),key=current.text+'|'+s.palette+'|'+s.intention+'|'+current.index;
