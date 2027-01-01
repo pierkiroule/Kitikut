@@ -4,6 +4,8 @@ import {blinkFrame,gazeFrame,sleepFrame} from './model';
 import {isPhotoId,photoFrame,validPhotoMeta,type PhotoId,type PhotoManifest,type PhotoAtlasMeta} from './photoAtlases';
 import {activeLinks,particleBudget,type ParticlePoint} from './particleField';
 import {ParticleRenderer} from './particleRenderer';
+import {ResonanceRenderer} from './resonanceRenderer';
+import {planEmergences,type Emergence,type OpticalActor} from './resonanceModel';
 import {ContourBank,ContourEffect} from './contourRenderer';
 import {filmPatina,noise,contourGrainLimit} from './contourModel';
 import {relations,performance,localPose,sproutFrame,type Act} from './sprites';
@@ -61,7 +63,7 @@ function drawActor(g:Graphics,id:KitiId,act:Act,t:number,w:number,h:number,angle
  }
 }
 export class FilmScene{
- app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;private photoAtlases=new Map<PhotoId,PhotoAtlas>();private photoMasks:Texture[]=[];private particles:ParticleRenderer|null=null;private contours:ContourBank|null=null;private patina=new Container();private veil:Sprite|null=null;private scratches:Sprite[]=[];
+ app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;private photoAtlases=new Map<PhotoId,PhotoAtlas>();private photoMasks:Texture[]=[];private particles:ParticleRenderer|null=null;private contours:ContourBank|null=null;private patina=new Container();private veil:Sprite|null=null;private scratches:Sprite[]=[];private resonance:ResonanceRenderer|null=null;private emergencePlan:Emergence[]=[];
  world=new Container();back=new Graphics();dust=new Graphics();light=new Graphics();fog:Sprite[]=[];glows:Sprite[]=[];grain:Sprite|null=null;vignette:Sprite|null=null;
  wordCanvas=cvs(1000,320);wordTexture=Texture.from(this.wordCanvas);word=new Sprite(this.wordTexture);wordEcho=new Sprite(this.wordTexture);wordKey='';
  order:Piece[];signal:()=>Signal=()=>silent;last=0;private fxTextures:Texture[]=[];private dirty=true;private renderedW=0;private renderedH=0;
@@ -69,7 +71,7 @@ export class FilmScene{
  async init(){
   await this.app.init({resizeTo:this.host,backgroundColor:0xf2eee3,antialias:true,resolution:Math.min(devicePixelRatio,1.8),autoDensity:true,preference:'webgl',preserveDrawingBuffer:true,autoStart:false});
   this.initialized=true;if(this.disposed){this.app.destroy(true,{children:true});this.initialized=false;return}this.host.appendChild(this.app.canvas);
-  this.particles=new ParticleRenderer();this.contours=new ContourBank();this.app.stage.addChild(this.back,this.particles.back,this.world);
+  this.particles=new ParticleRenderer();this.contours=new ContourBank();this.resonance=new ResonanceRenderer();this.emergencePlan=planEmergences(this.pieces,this.order,this.settings.intention,this.settings.overrides);this.app.stage.addChild(this.back,this.particles.back,this.world);
   const loaded=await Promise.all(this.pieces.map(async piece=>({piece,im:await loadImage(asset(piece.kiti))})));
   if(this.disposed)return;
   for(const {piece,im} of loaded){const images=imageSet(im,im.width,im.height,piece.kiti);this.textures.push(images);
@@ -123,7 +125,7 @@ export class FilmScene{
   this.grain=new Sprite(nt);this.vignette=new Sprite(vt);this.grain.blendMode='multiply';
   const warm=cvs(2,2),wc=warm.getContext('2d')!;wc.fillStyle='#b89564';wc.fillRect(0,0,2,2);const warmTexture=Texture.from(warm);this.fxTextures.push(warmTexture);this.veil=new Sprite(warmTexture);this.veil.visible=false;this.patina.addChild(this.veil);
   for(let i=0;i<4;i++){const c=cvs(8,256),ctx=c.getContext('2d')!,g=ctx.createLinearGradient(0,0,0,256);const color=i%2?'253,246,228':'93,81,62';g.addColorStop(0,'rgba('+color+',0)');g.addColorStop(.12,'rgba('+color+',.7)');g.addColorStop(.55,'rgba('+color+',1)');g.addColorStop(.88,'rgba('+color+',.6)');g.addColorStop(1,'rgba('+color+',0)');ctx.strokeStyle=g;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(4,0);ctx.quadraticCurveTo(3.2,110,4.6,256);ctx.stroke();const tx=Texture.from(c);this.fxTextures.push(tx);const sp=new Sprite(tx);sp.anchor.set(.5,0);sp.visible=false;this.patina.addChild(sp);this.scratches.push(sp)}
-  this.app.stage.addChild(this.light,this.dust,this.particles!.front,this.patina,this.grain,this.vignette,this.wordEcho,this.word);
+  this.app.stage.addChild(this.light,this.dust,this.particles!.front,this.resonance!.layer,this.patina,this.grain,this.vignette,this.wordEcho,this.word);
   // Prewarm only the assets used in this collage; the masks are small and cached by texture.
   for(const a of this.actors){this.contours!.get(a.images.normal);if(a.photo&&isPhotoId(a.piece.kiti))for(const frame of this.photoAtlases.get(a.piece.kiti)?.frames??[])this.contours!.get(frame)}
   for(const im of [...this.blink,...this.look])this.contours!.get(im.normal);for(const frame of this.sproutFrames)this.contours!.get(frame);
@@ -133,7 +135,7 @@ export class FilmScene{
  play(){if(this.time>=DURATION)this.seek(0);this.playing=true}
  pause(){this.playing=false}
  seek(t:number){this.time=Math.max(0,Math.min(DURATION,t));this.last=this.time;this.tick(this.time);if(this.ready)this.render()}
- update(settings:FilmSettings){this.settings=settings;this.dirty=true}
+ update(settings:FilmSettings){this.settings=settings;this.emergencePlan=planEmergences(this.pieces,this.order,settings.intention,settings.overrides);this.dirty=true}
  render(){
   if(!this.ready)return;this.dirty=false;this.renderedW=this.app.screen.width;this.renderedH=this.app.screen.height;
   const s=this.settings,t=this.time,q=shot(t),w=this.app.screen.width,h=this.app.screen.height,scale=Math.min(w,h),sig=s.soundReactive?this.signal():silent;
@@ -143,13 +145,14 @@ export class FilmScene{
   this.back.clear().rect(0,0,w,h).fill(paper);
   this.world.pivot.set(cam.x,cam.y);this.world.position.set(w/2,h/2);this.world.scale.set(cam.zoom);
   // One common camera transform. Actor position, angle, scale and z-order never change.
-  const projected=new Map<number,{x:number;y:number}>(),particleActors:ParticlePoint[]=[],linksPlan=relations(this.pieces,s.intention,s.overrides);
+  const projected=new Map<number,{x:number;y:number}>(),particleActors:ParticlePoint[]=[],opticalActors:OpticalActor[]=[],linksPlan=relations(this.pieces,s.intention,s.overrides);
   for(const a of this.actors){
    const p=a.piece,pose=placement(p,w,h,a.images.w,a.images.h),rank=this.order.findIndex(x=>x.id===p.id),fade=pigment(t,rank,this.order.length)*energy;
    a.layer.position.set(pose.x,pose.y);a.layer.rotation=pose.rotation;a.layer.scale.set(pose.scale);
    projected.set(p.id,{x:(pose.x-cam.x)*cam.zoom+w/2,y:(pose.y-cam.y)*cam.zoom+h/2});
    const act=performance(p,t,s.intention,linksPlan,s.overrides,energy),motion=localPose(p.kiti,act,t,sig.beat);
    particleActors.push({id:p.id,kiti:p.kiti,...projected.get(p.id)!,radius:Math.max(a.images.w,a.images.h)*pose.scale*cam.zoom*.48,act});
+   opticalActors.push({id:p.id,...projected.get(p.id)!,rx:a.images.w*pose.scale*cam.zoom*.5,ry:a.images.h*pose.scale*cam.zoom*.5});
    const target=this.pieces.find(v=>v.id===act.target),targetPose=target?placement(target,w,h,1,1):null;
    const dx=targetPose?targetPose.x-pose.x:Math.cos(t*.8)*w*.15,dy=targetPose?targetPose.y-pose.y:Math.sin(t*.6)*h*.15,angle=Math.atan2(dy,dx)-pose.rotation;
    let im=a.images;
@@ -202,7 +205,10 @@ export class FilmScene{
    sp.position.set(x,y);sp.width=i===0?3.5:2.5;sp.height=len;sp.alpha=opacity;
   }
   // Oversized, readable typography: ink outline, saturated pigment, a soft cinematic shadow.
-  const current=wordAt(t,s.words),key=current.text+'|'+s.palette+'|'+s.intention+'|'+current.index;
+  const current=wordAt(t,s.words);
+  const wordY=current.alpha>.1?(current.index===1?h*.2:h*.78):null;
+  this.app.canvas.dataset.emergence=this.resonance?.draw(this.emergencePlan,opticalActors,t,energy,w,h,wordY)??'';
+  const key=current.text+'|'+s.palette+'|'+s.intention+'|'+current.index;
   if(this.wordKey!==key){this.wordKey=key;const ctx=this.wordCanvas.getContext('2d')!;ctx.clearRect(0,0,1000,320);
    const chars=Array.from(current.text),size=chars.length>24?94:chars.length>15?116:156;
    ctx.font=(current.index===1?'bold ':'italic ')+size+'px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
@@ -211,5 +217,5 @@ export class FilmScene{
   this.word.position.set(w/2,wy+(1-current.progress)*24);this.word.alpha=current.alpha;this.word.scale.set(w*.98/1000*(.92+current.progress*.08));
   this.wordEcho.position.set(w/2+6*(1-current.progress),wy+8);this.wordEcho.scale.copyFrom(this.word.scale);this.wordEcho.tint=palette.accent;this.wordEcho.alpha=current.alpha*(1-current.progress)*.15;
  }
- dispose(){this.disposed=true;this.playing=false;if(this.initialized){this.app.destroy(true,{children:true});this.initialized=false;for(const im of [...this.textures,...this.blink,...this.look])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);for(const tx of this.fxTextures)tx.destroy(true);for(const tx of this.sproutFrames)tx.destroy(false);this.sproutAtlas?.destroy(true);for(const photo of this.photoAtlases.values()){for(const tx of photo.frames)tx.destroy(false);photo.atlas.destroy(true)}this.photoAtlases.clear();for(const tx of this.photoMasks)tx.destroy(true);this.photoMasks=[];this.particles?.dispose();this.particles=null;this.contours?.dispose();this.contours=null;this.wordTexture.destroy(true)}}
+ dispose(){this.disposed=true;this.playing=false;if(this.initialized){this.app.destroy(true,{children:true});this.initialized=false;for(const im of [...this.textures,...this.blink,...this.look])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);for(const tx of this.fxTextures)tx.destroy(true);for(const tx of this.sproutFrames)tx.destroy(false);this.sproutAtlas?.destroy(true);for(const photo of this.photoAtlases.values()){for(const tx of photo.frames)tx.destroy(false);photo.atlas.destroy(true)}this.photoAtlases.clear();for(const tx of this.photoMasks)tx.destroy(true);this.photoMasks=[];this.particles?.dispose();this.particles=null;this.contours?.dispose();this.contours=null;this.resonance?.dispose();this.resonance=null;this.wordTexture.destroy(true)}}
 }
