@@ -4,13 +4,15 @@ import {blinkFrame,gazeFrame,sleepFrame} from './model';
 import {isPhotoId,photoFrame,validPhotoMeta,type PhotoId,type PhotoManifest,type PhotoAtlasMeta} from './photoAtlases';
 import {activeLinks,particleBudget,type ParticlePoint} from './particleField';
 import {ParticleRenderer} from './particleRenderer';
+import {ContourBank,ContourEffect} from './contourRenderer';
+import {filmPatina,noise} from './contourModel';
 import {relations,performance,localPose,sproutFrame,type Act} from './sprites';
 import {DURATION,FilmSettings,shot,presets,envelope,paletteMix,wordAt,mix} from './choreo';
 import {dreamPalettes,autoPalette,camera,focalOrder,placement,pigment,detailMask} from './dream';
 type ImageSet={normal:Texture;pigment:Texture;blur:Texture;radial:Texture;w:number;h:number};
 type Wing={layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;side:number};
 type PhotoAtlas={atlas:Texture;frames:Texture[];meta:PhotoAtlasMeta};
-type Actor={photo?:Sprite;photoColor?:Sprite;sprout?:Sprite;wings?:Wing[];piece:Piece;layer:Container;body:Container;fx:Graphics;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
+type Actor={contour:ContourEffect;photo?:Sprite;photoColor?:Sprite;sprout?:Sprite;wings?:Wing[];piece:Piece;layer:Container;body:Container;fx:Graphics;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
 type Signal={bass:number;mid:number;high:number;beat:number};
 const silent={bass:0,mid:0,high:0,beat:0};
 const cvs=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -59,7 +61,7 @@ function drawActor(g:Graphics,id:KitiId,act:Act,t:number,w:number,h:number,angle
  }
 }
 export class FilmScene{
- app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;private photoAtlases=new Map<PhotoId,PhotoAtlas>();private photoMasks:Texture[]=[];private particles:ParticleRenderer|null=null;
+ app=new Application();ready=false;disposed=false;playing=false;time=0;settings:FilmSettings;actors:Actor[]=[];textures:ImageSet[]=[];blink:ImageSet[]=[];look:ImageSet[]=[];sproutFrames:Texture[]=[];sproutAtlas:Texture|null=null;initialized=false;private photoAtlases=new Map<PhotoId,PhotoAtlas>();private photoMasks:Texture[]=[];private particles:ParticleRenderer|null=null;private contours:ContourBank|null=null;private patina=new Graphics();
  world=new Container();back=new Graphics();dust=new Graphics();light=new Graphics();fog:Sprite[]=[];glows:Sprite[]=[];grain:Sprite|null=null;vignette:Sprite|null=null;
  wordCanvas=cvs(1000,320);wordTexture=Texture.from(this.wordCanvas);word=new Sprite(this.wordTexture);wordEcho=new Sprite(this.wordTexture);wordKey='';
  order:Piece[];signal:()=>Signal=()=>silent;last=0;private fxTextures:Texture[]=[];private dirty=true;private renderedW=0;private renderedH=0;
@@ -67,13 +69,13 @@ export class FilmScene{
  async init(){
   await this.app.init({resizeTo:this.host,backgroundColor:0xf2eee3,antialias:true,resolution:Math.min(devicePixelRatio,1.8),autoDensity:true,preference:'webgl',preserveDrawingBuffer:true,autoStart:false});
   this.initialized=true;if(this.disposed){this.app.destroy(true,{children:true});this.initialized=false;return}this.host.appendChild(this.app.canvas);
-  this.particles=new ParticleRenderer();this.app.stage.addChild(this.back,this.particles.back,this.world);
+  this.particles=new ParticleRenderer();this.contours=new ContourBank();this.app.stage.addChild(this.back,this.particles.back,this.world);
   const loaded=await Promise.all(this.pieces.map(async piece=>({piece,im:await loadImage(asset(piece.kiti))})));
   if(this.disposed)return;
   for(const {piece,im} of loaded){const images=imageSet(im,im.width,im.height,piece.kiti);this.textures.push(images);
    const layer=new Container(),body=new Container(),fx=new Graphics(),image=new Sprite(images.normal),blur=new Sprite(images.blur),radial=new Sprite(images.radial),tint=new Sprite(images.pigment);
    for(const sp of [image,blur,radial,tint])sp.anchor.set(.5);
-   body.addChild(image,blur,radial,tint);layer.addChild(body,fx);this.world.addChild(layer);const actor:Actor={piece,layer,body,fx,image,tint,blur,radial,images};this.actors.push(actor);
+   body.addChild(image,blur,radial,tint);const contour=new ContourEffect(this.contours!);layer.addChild(contour.back,body,contour.front,fx);this.world.addChild(layer);const actor:Actor={contour,piece,layer,body,fx,image,tint,blur,radial,images};this.actors.push(actor);
    if(piece.kiti==='sprout'){actor.sprout=new Sprite(Texture.EMPTY);actor.sprout.anchor.set(.5,.62);body.addChild(actor.sprout);actor.sprout.visible=false}
    if(piece.kiti==='butterfly'){actor.wings=[];const w=im.width,h=im.height,mid=Math.round(w*.5),center=Math.max(2,Math.round(w*.035));for(const side of [-1,0,1]){const x=side<0?0:side>0?mid+center:mid-center,end=side<0?mid-center:side>0?w:mid+center,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,0,end-x,h,x,0,end-x,h);const wi=imageSet(c,w,h,'butterfly');this.textures.push(wi);const wl=new Container(),normal=new Sprite(wi.normal),pig=new Sprite(wi.pigment),bl=new Sprite(wi.blur),rad=new Sprite(wi.radial);for(const sp of [normal,bl,rad,pig])sp.anchor.set(.5);wl.addChild(normal,bl,rad,pig);body.addChild(wl);actor.wings.push({layer:wl,image:normal,tint:pig,blur:bl,radial:rad,side})}image.visible=blur.visible=radial.visible=tint.visible=false;}
   }
@@ -119,7 +121,10 @@ export class FilmScene{
   for(let i=0;i<3;i++){const sp=new Sprite(ft);sp.anchor.set(.5);this.fog.push(sp);this.app.stage.addChild(sp)}
   for(let i=0;i<2;i++){const sp=new Sprite(gt);sp.anchor.set(.5);this.glows.push(sp);this.app.stage.addChild(sp)}
   this.grain=new Sprite(nt);this.vignette=new Sprite(vt);this.grain.blendMode='multiply';
-  this.app.stage.addChild(this.light,this.dust,this.particles!.front,this.grain,this.vignette,this.wordEcho,this.word);
+  this.app.stage.addChild(this.light,this.dust,this.particles!.front,this.grain,this.patina,this.vignette,this.wordEcho,this.word);
+  // Prewarm only the assets used in this collage; the masks are small and cached by texture.
+  for(const a of this.actors){this.contours!.get(a.images.normal);if(a.photo&&isPhotoId(a.piece.kiti))for(const frame of this.photoAtlases.get(a.piece.kiti)?.frames??[])this.contours!.get(frame)}
+  for(const im of [...this.blink,...this.look])this.contours!.get(im.normal);for(const frame of this.sproutFrames)this.contours!.get(frame);
   this.word.anchor.set(.5);this.wordEcho.anchor.set(.5);this.app.canvas.dataset.photoAtlases=[...this.photoAtlases.keys()].join(',');this.ready=true;this.render();
   this.app.ticker.maxFPS=45;this.app.ticker.add(t=>{if(this.playing){this.time=Math.min(DURATION,this.time+Math.min(t.deltaMS,100)/1000);if(this.time>=DURATION){this.playing=false;this.ended()}if(this.time-this.last>.09||this.time===DURATION){this.last=this.time;this.tick(this.time)}this.dirty=true}if(this.dirty||this.renderedW!==this.app.screen.width||this.renderedH!==this.app.screen.height)this.render()});this.app.start()
  }
@@ -131,7 +136,7 @@ export class FilmScene{
   if(!this.ready)return;this.dirty=false;this.renderedW=this.app.screen.width;this.renderedH=this.app.screen.height;
   const s=this.settings,t=this.time,q=shot(t),w=this.app.screen.width,h=this.app.screen.height,scale=Math.min(w,h),sig=s.soundReactive?this.signal():silent;
   const energy=Math.min(1,s.intensity/100*presets[s.intention].energy),palette=dreamPalettes[s.palette==='Auto'?autoPalette[s.intention]:s.palette];
-  const cam=camera(t,this.order,w,h,energy,sig.beat),atmos=q.drift*energy;
+  const cam=camera(t,this.order,w,h,energy,sig.beat),atmos=q.drift*energy,software=this.app.renderer.type===4;let contourGrains=0,contourCount=0;
   const paper=paletteMix(0xfffef9,palette.paper,q.color*.9);
   this.back.clear().rect(0,0,w,h).fill(paper);
   this.world.pivot.set(cam.x,cam.y);this.world.position.set(w/2,h/2);this.world.scale.set(cam.zoom);
@@ -169,7 +174,11 @@ export class FilmScene{
     a.sprout.visible=active;a.image.alpha=1-alpha;a.tint.alpha*=1-alpha;a.blur.alpha*=1-alpha;a.radial.alpha*=1-alpha;
     if(active){a.sprout.texture=this.sproutFrames[frame!];a.sprout.alpha=alpha;a.sprout.scale.set(a.images.h/205);a.sprout.y=a.images.h*.12;a.body.scale.set(1);a.body.y=0;}
    }
+   const optical=a.sprout?.visible&&a.sprout.alpha>.35?a.sprout:a.photo?.visible&&a.photo.alpha>.35?a.photo:a.image;
+   contourGrains+=a.contour.draw(optical,a.body,t,act,s.intention,atmos,q.climax,q.fusion,sig.beat,p.id,palette,software);
+   if(a.contour.back.visible)contourCount++;
   }
+  this.app.canvas.dataset.contours=String(contourCount);this.app.canvas.dataset.contourGrains=String(contourGrains);
   // Wisps and defocused light pass over the page, without rearranging it.
   for(let i=0;i<this.fog.length;i++){const sp=this.fog[i];sp.position.set(w*(.48+.38*Math.sin(t*.13+i*2.7)),h*(.27+i*.24+.09*Math.sin(t*.18+i)));sp.width=w*(1.60+i*.20);sp.height=h*(.26+i*.04);sp.rotation=-.25+i*.19;sp.tint=i===1?palette.light:0xffffff;sp.alpha=atmos*(.14+.09*q.fusion)}
   const focal=projected.get(cam.focus??-1)??{x:w/2,y:h/2};
@@ -178,11 +187,18 @@ export class FilmScene{
   this.dust.clear();this.light.clear();
   const links=activeLinks(particleActors,linksPlan,this.order.map(v=>v.id),t,energy);
   for(const link of links)if(link.kind==='thread'){const a=link.from,b=link.to,mx=(a.x+b.x)/2,my=(a.y+b.y)/2+Math.sin(t*.9)*scale*.1;this.light.moveTo(a.x,a.y).quadraticCurveTo(mx,my,b.x,b.y).stroke({color:palette.accent,width:1.1,alpha:link.power*.45})}
-  const software=this.app.renderer.type===4;
   const count=this.particles?.draw({time:t,width:w,height:h,budget:particleBudget(w,h,software),energy,atmos,climax:q.climax,fusion:q.fusion,transition:cam.transition,intention:s.intention,actors:particleActors,links,focal,signal:sig},palette)??0;
   this.app.canvas.dataset.particles=String(count);
-  if(this.grain){this.grain.width=w;this.grain.height=h;this.grain.alpha=.14+atmos*.13}
-  if(this.vignette){this.vignette.width=w;this.vignette.height=h;this.vignette.alpha=.07+atmos*.20}
+  // Aged 1920s–30s optical film: slow emulsion drift, a warm veil, fine wandering scratches.
+  const patina=filmPatina(t,energy,atmos);
+  if(this.grain){this.grain.width=w+6;this.grain.height=h+6;this.grain.position.set(-3+patina.driftX,-3+patina.driftY);this.grain.alpha=patina.grain}
+  if(this.vignette){this.vignette.width=w;this.vignette.height=h;this.vignette.alpha=patina.vignette}
+  this.patina.clear();
+  if(patina.veil>.001)this.patina.rect(0,0,w,h).fill({color:0xb89564,alpha:patina.veil});
+  for(let i=0;i<4;i++){const period=5.1+i*.7,cycle=Math.floor((t+i*1.4)/period),phase=(t+i*1.4)%period,opacity=envelope(phase,.12,.52,1.3,1.85)*patina.scratch;
+   if(opacity<.003)continue;const k=cycle*47+i*151,x=w*(.04+noise(k)*.92)+Math.sin(t*.58+i)*1.7,y=h*noise(k+4)*.36,len=h*(.25+noise(k+7)*.56);
+   this.patina.moveTo(x,y).quadraticCurveTo(x+(noise(k+2)-.5)*2,y+len*.48,x+Math.sin(i+t*.4)*1.1,y+len).stroke({color:i%2?0x5d513e:0xfdf6e4,width:i===0?.85:.55,alpha:opacity});
+  }
   // Oversized, readable typography: ink outline, saturated pigment, a soft cinematic shadow.
   const current=wordAt(t,s.words),key=current.text+'|'+s.palette+'|'+s.intention+'|'+current.index;
   if(this.wordKey!==key){this.wordKey=key;const ctx=this.wordCanvas.getContext('2d')!;ctx.clearRect(0,0,1000,320);
@@ -193,5 +209,5 @@ export class FilmScene{
   this.word.position.set(w/2,wy+(1-current.progress)*24);this.word.alpha=current.alpha;this.word.scale.set(w*.98/1000*(.92+current.progress*.08));
   this.wordEcho.position.set(w/2+6*(1-current.progress),wy+8);this.wordEcho.scale.copyFrom(this.word.scale);this.wordEcho.tint=palette.accent;this.wordEcho.alpha=current.alpha*(1-current.progress)*.15;
  }
- dispose(){this.disposed=true;this.playing=false;if(this.initialized){this.app.destroy(true,{children:true});this.initialized=false;for(const im of [...this.textures,...this.blink,...this.look])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);for(const tx of this.fxTextures)tx.destroy(true);for(const tx of this.sproutFrames)tx.destroy(false);this.sproutAtlas?.destroy(true);for(const photo of this.photoAtlases.values()){for(const tx of photo.frames)tx.destroy(false);photo.atlas.destroy(true)}this.photoAtlases.clear();for(const tx of this.photoMasks)tx.destroy(true);this.photoMasks=[];this.particles?.dispose();this.particles=null;this.wordTexture.destroy(true)}}
+ dispose(){this.disposed=true;this.playing=false;if(this.initialized){this.app.destroy(true,{children:true});this.initialized=false;for(const im of [...this.textures,...this.blink,...this.look])for(const tx of [im.normal,im.pigment,im.blur,im.radial])tx.destroy(true);for(const tx of this.fxTextures)tx.destroy(true);for(const tx of this.sproutFrames)tx.destroy(false);this.sproutAtlas?.destroy(true);for(const photo of this.photoAtlases.values()){for(const tx of photo.frames)tx.destroy(false);photo.atlas.destroy(true)}this.photoAtlases.clear();for(const tx of this.photoMasks)tx.destroy(true);this.photoMasks=[];this.particles?.dispose();this.particles=null;this.contours?.dispose();this.contours=null;this.wordTexture.destroy(true)}}
 }
