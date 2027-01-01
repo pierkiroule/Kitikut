@@ -5,8 +5,8 @@ type Colors={accent:number;secondary:number;light:number};
 function particleAtlas(){
  const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d')!;
  const radial=(cx:number,cy:number,r:number,stops:[number,number][])=>{const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);for(const [at,a] of stops)g.addColorStop(at,'rgba(255,255,255,'+a+')');return g};
- ctx.fillStyle=radial(32,32,31,[[0,1],[.22,.96],[.42,.58],[.72,.1],[1,0]]);ctx.fillRect(0,0,64,64);
- ctx.fillStyle=radial(96,32,31,[[0,.54],[.25,.36],[.65,.13],[1,0]]);ctx.fillRect(64,0,64,64);
+ ctx.fillStyle=radial(32,32,31,[[0,1],[.30,.98],[.52,.68],[.79,.15],[1,0]]);ctx.fillRect(0,0,64,64);
+ ctx.fillStyle=radial(96,32,31,[[0,.61],[.24,.42],[.62,.16],[1,0]]);ctx.fillRect(64,0,64,64);
  ctx.save();ctx.translate(160,32);ctx.scale(1,.31);ctx.fillStyle=radial(0,0,30,[[0,1],[.35,.86],[.72,.26],[1,0]]);ctx.fillRect(-32,-32,64,64);ctx.restore();
  ctx.fillStyle=radial(224,32,31,[[0,1],[.16,.85],[.46,.16],[1,0]]);ctx.fillRect(192,0,64,64);
  ctx.save();ctx.translate(224,32);ctx.fillStyle='rgba(255,255,255,.82)';ctx.beginPath();ctx.moveTo(-26,0);ctx.quadraticCurveTo(-3,-3,0,-26);ctx.quadraticCurveTo(3,-3,26,0);ctx.quadraticCurveTo(3,3,0,26);ctx.quadraticCurveTo(-3,3,-26,0);ctx.fill();ctx.restore();
