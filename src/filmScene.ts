@@ -73,7 +73,8 @@ export class FilmScene{
   for(const a of this.actors){
    const p=a.piece,pose=placement(p,w,h,a.images.w,a.images.h),rank=this.order.findIndex(x=>x.id===p.id),fade=pigment(t,rank,this.order.length)*energy;
    a.layer.position.set(pose.x,pose.y);a.layer.rotation=pose.rotation;a.layer.scale.set(pose.scale);
-   projected.set(p.id,{x:(pose.x-cam.x)*cam.zoom+w/2,y:(pose.y-cam.y)*cam.zoom+h/2});
+   if(p.kiti==='boat'&&!p.still){const life=Math.min(1,atmos*1.6),f=.65+energy*.55;const wave=t*Math.PI*2*f;const drift=Math.sin(t*.72+rank)*life; a.layer.rotation+=life*(.075*Math.sin(wave)+.025*Math.sin(wave*1.7));a.layer.position.y+=pose.scale*a.images.h*life*(.035*Math.sin(wave+.9)+.012*sig.bass);a.layer.position.x+=pose.scale*a.images.w*.045*drift;}
+   projected.set(p.id,{x:(a.layer.position.x-cam.x)*cam.zoom+w/2,y:(a.layer.position.y-cam.y)*cam.zoom+h/2});
    const im=p.kiti==='eye'&&!p.still&&this.blink.length&&atmos>.10?this.blink[blinkFrame(t*.72)]:a.images;
    a.image.texture=im.normal;a.tint.texture=im.pigment;a.blur.texture=im.blur;a.radial.texture=im.radial;
    const focused=p.id===cam.focus;
