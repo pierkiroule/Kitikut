@@ -10,7 +10,7 @@ npm run dev
 npm run build
 npm run preview
 ```
-Deploy via GitHub Pages: Settings → Pages → Source: GitHub Actions. Workflow builds on main.
+Deploy the checked-in production build via Settings → Pages → Deploy from a branch → main → /docs. The optional GitHub Actions workflow can instead be run manually after switching the Pages source to GitHub Actions. To refresh the branch build, run npm run build and copy dist/ into docs/ (retain .nojekyll).
 
 ## KitiPack
 `public/kiti/eye-001/` contains a transparent print PNG, Blink and Look PNG atlases with PixiJS frame metadata and kiti.json. The original user-provided 9-frame GIF is preserved in source/. To reproduce:

@@ -1,0 +1,67 @@
+{
+  "id": "eye-001",
+  "name": "\u0152il noir & blanc",
+  "print": "print.png",
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "dimensions": [
+    384,
+    256
+  ],
+  "pupil": [
+    192,
+    119
+  ],
+  "source": "User-supplied photorealistic 9-frame GIF",
+  "behaviors": {
+    "Blink": {
+      "atlas": "blink.json",
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        0
+      ],
+      "durationMs": 1000
+    },
+    "Look": {
+      "atlas": "look.json",
+      "mode": "pointer"
+    },
+    "Cry": {
+      "mode": "procedural",
+      "base": "print.png"
+    },
+    "Love": {
+      "mode": "procedural",
+      "base": "print.png"
+    },
+    "Sleep": {
+      "atlas": "blink.json",
+      "close": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "hold": 4,
+      "open": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        0
+      ]
+    }
+  }
+}
