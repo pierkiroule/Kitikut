@@ -5,7 +5,7 @@ import {DURATION,FilmSettings,shot,presets,envelope,paletteMix,wordAt,mix} from 
 import {dreamPalettes,autoPalette,camera,focalOrder,placement,pigment,detailMask} from './dream';
 type ImageSet={normal:Texture;pigment:Texture;blur:Texture;radial:Texture;w:number;h:number};
 type Wing={layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet;side:number};
-type Actor={plant?:{canvas:HTMLCanvasElement;source:HTMLCanvasElement;texture:Texture;root:Graphics};wings?:Wing[];piece:Piece;layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
+type Actor={localFx?:Graphics;plant?:{canvas:HTMLCanvasElement;source:HTMLCanvasElement;texture:Texture;root:Graphics};wings?:Wing[];piece:Piece;layer:Container;image:Sprite;tint:Sprite;blur:Sprite;radial:Sprite;images:ImageSet};
 type Signal={bass:number;mid:number;high:number;beat:number};
 const silent={bass:0,mid:0,high:0,beat:0};
 const cvs=(w:number,h:number)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -41,7 +41,7 @@ export class FilmScene{
   for(const {piece,im} of loaded){const images=imageSet(im,im.width,im.height,piece.kiti);this.textures.push(images);
    const layer=new Container(),image=new Sprite(images.normal),blur=new Sprite(images.blur),radial=new Sprite(images.radial),tint=new Sprite(images.pigment);
    for(const sp of [image,blur,radial,tint])sp.anchor.set(.5);
-   layer.addChild(image,blur,radial,tint);this.world.addChild(layer);const actor:Actor={piece,layer,image,tint,blur,radial,images};this.actors.push(actor);
+   layer.addChild(image,blur,radial,tint);this.world.addChild(layer);const actor:Actor={piece,layer,image,tint,blur,radial,images};this.actors.push(actor);actor.localFx=new Graphics();layer.addChild(actor.localFx);
    if(piece.kiti==='sprout'){const source=cvs(im.width,im.height),canvas=cvs(im.width,im.height);source.getContext('2d')!.drawImage(im,0,0);canvas.getContext('2d')!.drawImage(source,0,0);const texture=Texture.from(canvas),root=new Graphics();layer.addChildAt(root,0);actor.plant={source,canvas,texture,root};}
    if(piece.kiti==='butterfly'){actor.wings=[];const w=im.width,h=im.height,mid=Math.round(w*.5),body=Math.max(2,Math.round(w*.035));for(const side of [-1,0,1]){const x=side<0?0:side>0?mid+body:mid-body,end=side<0?mid-body:side>0?w:mid+body,c=cvs(w,h);c.getContext('2d')!.drawImage(im,x,0,end-x,h,x,0,end-x,h);const wi=imageSet(c,w,h,'butterfly');this.textures.push(wi);const wl=new Container(),normal=new Sprite(wi.normal),pig=new Sprite(wi.pigment),bl=new Sprite(wi.blur),rad=new Sprite(wi.radial);for(const sp of [normal,bl,rad,pig])sp.anchor.set(.5);wl.addChild(normal,bl,rad,pig);layer.addChild(wl);actor.wings.push({layer:wl,image:normal,tint:pig,blur:bl,radial:rad,images:wi,side})}image.visible=blur.visible=radial.visible=tint.visible=false;}}
   if(this.pieces.some(p=>p.kiti==='eye')){
@@ -75,6 +75,15 @@ export class FilmScene{
    const p=a.piece,pose=placement(p,w,h,a.images.w,a.images.h),rank=this.order.findIndex(x=>x.id===p.id),fade=pigment(t,rank,this.order.length)*energy;
    a.layer.position.set(pose.x,pose.y);a.layer.rotation=pose.rotation;a.layer.scale.set(pose.scale);
    if(p.kiti==='boat'&&!p.still){const life=Math.min(1,atmos*1.6),f=.65+energy*.55;const wave=t*Math.PI*2*f;const drift=Math.sin(t*.72+rank)*life; a.layer.rotation+=life*(.075*Math.sin(wave)+.025*Math.sin(wave*1.7));a.layer.position.y+=pose.scale*a.images.h*life*(.035*Math.sin(wave+.9)+.012*sig.bass);a.layer.position.x+=pose.scale*a.images.w*.045*drift;}
+   const life=p.still?0:Math.min(1,atmos*1.6),phase=t*(.65+energy*.7),aw=a.images.w,ah=a.images.h,fx=a.localFx!;fx.clear();
+   if(p.kiti==='compass')a.layer.rotation+=life*(.14*Math.sin(phase*2)+.04*Math.sin(phase*5));
+   if(p.kiti==='cloud'){a.layer.position.x+=pose.scale*aw*.12*life*Math.sin(phase*.6);for(let j=0;j<20;j++){const f=(seeded(j)+phase*.45)%1,x=aw*(seeded(j+40)-.5)*.8,y=ah*(.18+f*.9);fx.moveTo(x,y).lineTo(x-aw*.012,y+ah*.045).stroke({color:palette.secondary,width:Math.max(1,aw*.004),alpha:life*Math.sin(f*Math.PI)*.45});}}
+   if(p.kiti==='door'){for(let j=0;j<12;j++){const f=(seeded(j)+phase*.2)%1;fx.circle(aw*(seeded(j+50)-.5)*f,ah*(seeded(j+90)-.5)*f,aw*(.004+.008*f)).fill({color:palette.light,alpha:life*(1-f)*.65});}}
+   if(p.kiti==='thread'){let x=0,y=ah*.25;for(let j=1;j<=48;j++){const f=j/48,nx=aw*f*.8*life,ny=ah*(.25+.22*Math.sin(f*12-phase)*f*life);fx.moveTo(x,y).lineTo(nx,ny).stroke({color:palette.accent,width:Math.max(1,aw*.006),alpha:life*.8});x=nx;y=ny;}}
+   if(p.kiti==='hand'){a.layer.rotation+=life*.09*Math.sin(phase);a.layer.scale.y*=1+life*.025*Math.sin(phase*1.7);}
+   if(p.kiti==='stone'){a.layer.position.y-=pose.scale*ah*.18*life*(.5+.5*Math.sin(phase));a.layer.rotation+=life*.035*Math.sin(phase*3);}
+   if(p.kiti==='feather'){a.layer.rotation+=life*.24*Math.sin(phase);a.layer.position.x+=pose.scale*aw*.15*life*Math.sin(phase*.7);a.layer.position.y+=pose.scale*ah*.10*life*Math.cos(phase);}
+   if(p.kiti==='hourglass')a.layer.rotation+=life*Math.PI*(.5-.5*Math.cos(phase*.5));
    projected.set(p.id,{x:(a.layer.position.x-cam.x)*cam.zoom+w/2,y:(a.layer.position.y-cam.y)*cam.zoom+h/2});
    const im=p.kiti==='eye'&&!p.still&&this.blink.length&&atmos>.10?this.blink[blinkFrame(t*.72)]:a.images;
    a.image.texture=im.normal;a.tint.texture=im.pigment;a.blur.texture=im.blur;a.radial.texture=im.radial;
